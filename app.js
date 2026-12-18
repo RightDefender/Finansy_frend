@@ -20,8 +20,11 @@ function trNode(n){if(!TR)return;if(n.nodeType===3){const p=n.parentNode;if(p&&(
  if(n.nodeType!==1||n.closest('[data-nt]'))return;['placeholder','aria-label','title'].forEach(a=>{const v=n.getAttribute&&n.getAttribute(a);if(v){const t=TR(v);if(t!==v)n.setAttribute(a,t)}});
  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);let c;while((c=w.nextNode())){if(c.nodeType===3)trNode(c);else['placeholder','aria-label','title'].forEach(a=>{const v=c.getAttribute(a);if(v){const t=TR(v);if(t!==v)c.setAttribute(a,t)}})}}
 if(TR){const mo=new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')trNode(m.target);else m.addedNodes.forEach(trNode)}});document.addEventListener('DOMContentLoaded',()=>trNode(document.body));trNode(document.body);mo.observe(document.documentElement,{childList:true,subtree:true,characterData:true});document.title=TR(document.title)}
-const money=new Intl.NumberFormat(LOC,{style:'currency',currency:'EUR',currencyDisplay:'narrowSymbol'});
-const money0=new Intl.NumberFormat(LOC,{style:'currency',currency:'EUR',currencyDisplay:'narrowSymbol',maximumFractionDigits:0});
+const CUR={EUR:{s:'€',n:['Евро','Євро']},UAH:{s:'₴',n:['Гривна','Гривня']},USD:{s:'$',n:['Доллар США','Долар США']},PLN:{s:'zł',n:['Польский злотый','Польський злотий']}};
+const MAIN=(()=>{try{const c=JSON.parse(localStorage.getItem('fin.v1')||'{}').cur;return CUR[c]?c:'EUR'}catch(e){return 'EUR'}})(),CS=CUR[MAIN].s;
+const curFmt={};const fmtC=(n,c)=>(curFmt[c]||(curFmt[c]=new Intl.NumberFormat(LOC,{style:'currency',currency:c,currencyDisplay:'narrowSymbol'}))).format(n||0);
+const money=new Intl.NumberFormat(LOC,{style:'currency',currency:MAIN,currencyDisplay:'narrowSymbol'});
+const money0=new Intl.NumberFormat(LOC,{style:'currency',currency:MAIN,currencyDisplay:'narrowSymbol',maximumFractionDigits:0});
 const fmt=n=>money.format(n||0), fmt0=n=>money0.format(n||0);
 const fmtS=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 const sum=a=>a.reduce((s,i)=>s+i.amt,0);
@@ -273,7 +276,7 @@ function addMov(m){S.mov.push(m);enqueue('mupsert',m)}
 function delMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;S.mov=S.mov.filter(x=>x.id!==id);enqueue('mdelete',m)}
 const debtBal=d=>r2(S.mov.reduce((t,m)=>m.debt===d.id?t+(m.kind==='dgive'||m.kind==='dtake'?m.amt:m.kind==='dret'||m.kind==='drepay'?-m.amt:0):t,0));
 const newId=()=>'A'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-function row(i){const c=catObj(i.book,i.type,i.cat);const sub=[i.sav?(i.sav==='nz'?'из НЗ':'из копилки'):i.pay,i.note,i.photo||i.photoUrl?'чек':'',i.book==='b'&&i.type==='inc'&&i.paid===false?'не оплачено':''].filter(Boolean).join(' · ');
+function row(i){const c=catObj(i.book,i.type,i.cat);const sub=[i.orig?fmtO(i.orig)+(i.orig.approx?' ≈':''):'',i.sav?(i.sav==='nz'?'из НЗ':'из копилки'):i.pay,i.note,i.photo||i.photoUrl?'чек':'',i.book==='b'&&i.type==='inc'&&i.paid===false?'не оплачено':''].filter(Boolean).join(' · ');
  return `<li class="sw-li${i.id===flashId?' flash':''}"><span class="sbg" aria-hidden="true">${ic('trash')}${ic('trash')}</span><button type="button" class="sedit" data-ed="${esc(i.id)}" aria-label="Редактировать">${ic('edit')}</button><button type="button" class="sdel" data-del="${esc(i.id)}" aria-label="Удалить">${ic('trash')}</button><button type="button" class="it" data-id="${esc(i.id)}">${icBox(c)}<span class="tx"><b>${esc(i.cat)}</b><small>${esc(sub||'—')}</small></span><span class="am ${i.type}">${i.type==='inc'?'+':'−'}${fmt(i.amt)}</span></button></li>`}
 function dayGroups(list){const by={};list.forEach(i=>(by[i.date]??=[]).push(i));return Object.entries(by).map(([d,a])=>`<div class="dcard" id="d-${d}"><h3 class="day"><span>${esc(dayName(d))}</span><span>${fmtS(inc(a)-exp(a))}</span></h3><ul>${a.map(row).join('')}</ul></div>`).join('')}
 const sortD=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||y.ts-x.ts);
@@ -362,11 +365,11 @@ let F=null;
 const evalEx=ex=>String(ex||'').split('+').map(parseAmt).filter(v=>!isNaN(v)).reduce((t,v)=>t+v,0);
 const KEYS=['1','2','3','bk','4','5','6','+','7','8','9','hide',',','0','00','ok'];
 function openEntry(item,preset){
- F=item?{...item,ex:String(item.amt).replace('.',','),pay:item.sav==='nz'?'НЗ':item.pay}:{type:'exp',ex:'',cat:'',pay:PAYS.includes(S.ui.lastPay)?S.ui.lastPay:'Карта',date:today(),note:'',photo:null,book:S.book,...preset};
+ F=item?{...item,ex:String(item.orig?item.orig.amt:item.amt).replace('.',','),pay:item.sav==='nz'?'НЗ':item.pay,cur:item.orig?item.orig.cur:MAIN,rateManual:item.orig?item.orig.x:null}:{type:'exp',ex:'',cat:'',pay:PAYS.includes(S.ui.lastPay)?S.ui.lastPay:'Карта',date:today(),note:'',photo:null,book:S.book,cur:S.ui.lastCur&&CUR[S.ui.lastCur]?S.ui.lastCur:MAIN,...preset};
  const c=catObj(F.book,F.type,F.cat);
  openSheet(`<div class="wm" id="wm">${F.cat?ic(c.i):''}</div>
  <div class="seg" id="ft"><button type="button" data-a="t" data-t="exp">Расход</button><button type="button" data-a="t" data-t="inc">Доход</button></div>
- <button type="button" class="amtd" id="fa" data-a="amt"><span>Сумма · ${BOOK[F.book]}</span><b id="fav"></b><small id="fax"></small></button><p class="err" id="fe"></p>
+ <button type="button" class="amtd" id="fa" data-a="amt"><span>Сумма · ${BOOK[F.book]}</span><b id="fav"></b><small id="fax"></small></button><div class="currow" id="fcr"></div><p class="err" id="fe"></p>
  <div class="chips payrow" id="fp"></div>
  <p class="lab">Категория</p><div class="cg" id="fc"></div>
  <div id="fx"></div>
@@ -375,9 +378,14 @@ function openEntry(item,preset){
  <div class="ph"><label class="btn ghost">${ic('cam')} Фото чека<input type="file" accept="image/*" id="ff" hidden></label><span id="fi"></span></div>
  <div class="act">${item?'<button type="button" class="btn red" data-a="del">Удалить</button>':''}<button type="button" class="btn" data-a="save">Сохранить</button></div>
  <div class="np" id="np" hidden>${KEYS.map(k=>`<button type="button" data-a="k" data-k="${k}" class="${k==='+'?'op':k==='ok'?'ok':''}" aria-label="${({bk:'Стереть',hide:'Скрыть клавиатуру',ok:'Сохранить'})[k]||k}">${k==='bk'?ic('cl'):k==='hide'?ic('down'):k==='ok'?ic('check'):k}</button>`).join('')}</div>`,{click:entryClick,change:entryChange,input:entryInput},c.c);
- if(F._np){delete F._np;$('#np').hidden=false;const sh=$('#sheet .sh');requestAnimationFrame(()=>{sh.scrollTop=0})}drawEntry(false);drawAmt();$('#add').classList.add('rot');
+ if(F._np){delete F._np;$('#np').hidden=false;const sh=$('#sheet .sh');requestAnimationFrame(()=>{sh.scrollTop=0})}drawEntry(false);drawAmt();$('#add').classList.add('rot');if(F.cur!==MAIN&&!F.rateManual)fetchRates(F.date||today()).then(()=>drawAmt());
 }
-function drawAmt(){const fa=$('#fa');if(!fa||!F)return;const v=evalEx(F.ex),b=$('#fav'),multi=F.ex.includes('+');b.textContent=F.ex?(multi?fmt(v):F.ex+' €'):'0,00 €';b.classList.toggle('ph',!F.ex);$('#fax').textContent=multi?F.ex.replace(/\+/g,' + ')+' =':(!F.ex&&$('#np').hidden?(F.cat?'нажмите, чтобы ввести сумму':'выберите категорию или нажмите сюда'):'');fa.classList.toggle('on',!$('#np').hidden)}
+function curRate(){if(F.cur===MAIN)return {x:1};if(F.rateManual)return {x:F.rateManual,manual:true};return rateOf(F.cur,F.date||today())}
+function drawCur(){const e=$('#fcr');if(!e)return;const c=CUR[F.cur];const rt=F.cur===MAIN?null:curRate();
+ e.innerHTML=`<button type="button" class="curb" data-a="cur">${c.s} ${F.cur} ${ic('down')}</button>${F.cur===MAIN?'':`<button type="button" class="rtb" data-a="rate">${rt?`1 ${CS} = ${String(rt.x).replace('.',',')} ${c.s}${rt.approx?' · '+L2('курс примерный','курс приблизний'):''}${rt.manual?' · '+L2('свой курс','свій курс'):''}`:L2('курс загружается…','курс завантажується…')} · <u>${L2('изменить','змінити')}</u></button>`}`}
+function drawAmt(){const fa=$('#fa');if(!fa||!F)return;drawCur();const v=evalEx(F.ex),b=$('#fav'),multi=F.ex.includes('+'),cs=CUR[F.cur||MAIN].s,fx=F.cur&&F.cur!==MAIN;b.textContent=F.ex?(multi?fmtC(v,F.cur||MAIN):F.ex+' '+cs):fmtC(0,F.cur||MAIN);b.classList.toggle('ph',!F.ex);
+ if(fx&&F.ex&&!multi){const rt=curRate();$('#fax').textContent=rt?'≈ '+fmt(v/rt.x):'';fa.classList.toggle('on',!$('#np').hidden);return}
+ $('#fax').textContent=multi?F.ex.replace(/\+/g,' + ')+' =':(!F.ex&&$('#np').hidden?(F.cat?'нажмите, чтобы ввести сумму':'выберите категорию или нажмите сюда'):'');fa.classList.toggle('on',!$('#np').hidden)}
 function key(k){let ex=F.ex;const last=ex.split('+').pop();
  if(k==='bk')ex=ex.slice(0,-1);
  else if(k==='+'){if(last&&!last.endsWith(','))ex+='+';else return}
@@ -409,10 +417,12 @@ function entryClick(a,b){
  else if(a==='t'){F.type=b.dataset.t;drawEntry(true)}
  else if(a==='c'){F.cat=b.dataset.c;$('#fe').textContent='';drawEntry(true);{const npx=$('#np');if(npx&&npx.hidden){npx.hidden=false;drawAmt()}$('#sheet .sh').scrollTo({top:0,behavior:S.anim==='off'?'auto':'smooth'})}{$$('#fc .pop').forEach(x=>x.classList.remove('pop'));const pb=$('#fc button[aria-pressed=true]');if(pb){void pb.offsetWidth;pb.classList.add('pop')}}if(!F.id&&$('#np').hidden){$('#np').hidden=false;drawAmt();$('#sheet .sh').scrollTo({top:0,behavior:S.anim==='off'?'auto':'smooth'})}}
  else if(a==='p'){F.pay=b.dataset.p;drawEntry()}
- else if(a==='date')calPick({value:F.date,onPick:d=>{F.date=d;$('#fdw').innerHTML=dateBtn('date',d)}})
+ else if(a==='date')calPick({value:F.date,onPick:d=>{F.date=d;$('#fdw').innerHTML=dateBtn('date',d);if(F.cur!==MAIN&&!F.rateManual)fetchRates(d).then(()=>drawAmt())}})
  else if(a==='intrip'){F.inTrip=F.inTrip===false;b.setAttribute('aria-checked',F.inTrip!==false)}
  else if(a==='rcpt'||a==='paid'){const v=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',v);F[a]=v}
  else if(a==='nophoto'){if(F.pfile)fsDel(F.pfile);F.photo=null;delete F.thumb;delete F.pfile;delete F.photoUrl;drawEntry()}
+ else if(a==='cur'){listPick({title:L2('Валюта','Валюта'),value:F.cur,items:Object.keys(CUR).map(k=>({v:k,l:`${CUR[k].s}  ${CUR[k].n[UKR?1:0]}`})),onPick:v=>{F.cur=v;F.rateManual=null;if(v!==MAIN)fetchRates(F.date||today()).then(()=>drawAmt());drawAmt()}})}
+ else if(a==='rate'){const rt=curRate();const v=prompt(L2(`Сколько ${CUR[F.cur].s} за 1 ${CS}?`,`Скільки ${CUR[F.cur].s} за 1 ${CS}?`),rt?String(rt.x).replace('.',','):'');if(v!=null){const x=parseAmt(v);if(x>0){F.rateManual=r4(x)}else if(v.trim()===''){F.rateManual=null}drawAmt()}}
  else if(a==='hint'){$('#fn').value=b.dataset.v;F.note=b.dataset.v;$('#fnh').innerHTML='';vib(8)}
  else if(a==='zoom'){if(F.photo){$('#pv img').src=F.photo;$('#pv').hidden=false}else if(F.pfile&&F.pfile.startsWith('idb:')){idb('get',F.pfile.slice(4)).then(u=>{$('#pv img').src=u||F.thumb;$('#pv').hidden=false})}else if(F.pfile&&FS){FS.getUri({path:F.pfile,directory:DIR}).then(u=>{$('#pv img').src=window.Capacitor.convertFileSrc(u.uri);$('#pv').hidden=false}).catch(()=>{})}else if(F.photoUrl)window.open(F.photoUrl,'_blank');else{$('#pv img').src=F.thumb;$('#pv').hidden=false}}
  else if(a==='del'){const it=S.items.find(i=>i.id===F.id),k=S.items.indexOf(it);S.items.splice(k,1);enqueue('delete',it);save();closeSheet();render();remind();toast('Запись удалена',()=>{S.items.splice(k,0,it);enqueue('upsert',it);save();render()})}
@@ -420,7 +430,9 @@ function entryClick(a,b){
   const v=evalEx(F.ex);if(!(v>0)){$('#fe').textContent='Введите сумму больше нуля';$('#np').hidden=false;drawAmt();$('#sheet .sh').scrollTop=0;return}
   if(!F.cat){$('#fe').textContent='Выберите категорию';$('#np').hidden=true;drawAmt();$('#fc').scrollIntoView({block:'center',behavior:'smooth'});return}
   if(F.pay!=='НЗ')S.ui.lastPay=F.pay;
-  const rec={...F,amt:r2(v),date:F.date||today(),note:$('#fn').value.trim()};delete rec.ex;delete rec.sav;delete rec.savEnv;
+  let amtMain=r2(v),orig=null;if(F.cur&&F.cur!==MAIN){const rt=curRate();if(!rt){$('#fe').textContent=L2('Нет курса: подключитесь к интернету или введите курс вручную («изменить»)','Немає курсу: підключіться до інтернету або введіть курс вручну («змінити»)');return}amtMain=r2(v/rt.x);orig={amt:r2(v),cur:F.cur,x:rt.x};if(rt.approx)orig.approx=1}
+  S.ui.lastCur=F.cur;
+  const rec={...F,amt:amtMain,date:F.date||today(),note:$('#fn').value.trim()};delete rec.ex;delete rec.sav;delete rec.savEnv;delete rec.cur;delete rec.rateManual;delete rec.orig;if(orig)rec.orig=orig;
   if(F.pay==='НЗ'){const own=F.id&&F.sav==='nz'?S.items.find(i=>i.id===F.id):null,env=potBal('nz','env')+(own&&own.savEnv?own.amt:0),card=potBal('nz','card')+(own&&!own.savEnv?own.amt:0);
    if(rec.amt>env+card+0.005){$('#fe').textContent=`В НЗ только ${fmt(env+card)}`;return}
    rec.sav='nz';if(env>=rec.amt-0.005){rec.savEnv=true;rec.pay='Наличные'}else rec.pay='Карта';}
@@ -494,7 +506,7 @@ function openWallets(){
 function openRecon(p){
  const b=S.book,bal=walletBal(b,p);if(bal===null)return openWallets();
  openSheet(`<h2>Сверка · ${p}</h2><p class="lab" style="margin-top:0">По приложению сейчас:</p><p class="big">${fmt(bal)}</p>
- <label class="f">Сколько по факту, €<input class="fld" id="ra" inputmode="decimal" placeholder="0,00"></label><p class="lab" id="rd"></p>
+ <label class="f">Сколько по факту, ${CS}<input class="fld" id="ra" inputmode="decimal" placeholder="0,00"></label><p class="lab" id="rd"></p>
  <div class="act" style="flex-wrap:wrap"><button type="button" class="btn" data-a="corr">Записать разницу</button><button type="button" class="btn ghost" data-a="reset">Начать с этой суммы</button></div>
  <p class="sub" style="margin-top:12px">«Записать разницу» создаст запись «Корректировка», чтобы итог совпал. «Начать с этой суммы» просто примет фактический остаток за новую точку отсчёта.</p>
  <button type="button" class="btn ghost wide" data-a="set">Настроить кошельки</button>`,{
@@ -508,6 +520,14 @@ function openRecon(p){
 
 /* ---------- аналитика ---------- */
 function monthsWithData(b){const s=new Set(items(b).map(i=>i.date.slice(0,7)));return [...s].sort()}
+/* курсы валют: S.rates[дата] = сколько единиц валюты за 1 евро */
+async function fetchRates(date){S.rates=S.rates||{};if(S.rates[date]&&!S.rates[date]._approx)return S.rates[date];
+ let R=null;try{const d=date.replace(/-/g,''),ctl=new AbortController();setTimeout(()=>ctl.abort(),8000);const j=await (await fetch(`https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?date=${d}&json`,{signal:ctl.signal})).json();const u={UAH:1};j.forEach(x=>{u[x.cc]=x.rate});if(u.EUR){R={EUR:1};for(const c in CUR)if(u[c])R[c]=r4(u.EUR/u[c])}}catch(e){}
+ if(!R&&date===today()){try{const j=await (await fetch('https://open.er-api.com/v6/latest/EUR')).json();if(j&&j.rates){R={EUR:1};for(const c in CUR)if(j.rates[c])R[c]=j.rates[c]}}catch(e){}}
+ if(R&&Object.keys(R).length===Object.keys(CUR).length){S.rates[date]=R;if(!S.rateLast||date>=S.rateLast)S.rateLast=date;const ks=Object.keys(S.rates).sort();while(ks.length>120)delete S.rates[ks.shift()];save();return R}return null}
+const r4=v=>Math.round(v*10000)/10000;
+function rateOf(cur,date){const R=(S.rates||{})[date],L=(S.rates||{})[S.rateLast];const X=R||L;if(!X||!X[cur]||!X[MAIN])return null;return {x:r4(X[cur]/X[MAIN]),approx:!R}}
+const fmtO=o=>o?fmtC(o.amt,o.cur):'';
 const statFrom=()=>S.statFrom||'2027-01';
 const sfTxt=()=>{const [y,m]=statFrom().split('-');return MONG[+m-1]+' '+y};
 const plur=(n,a,b,c)=>{const t=n%10,h=n%100;return t===1&&h!==11?a:t>=2&&t<=4&&(h<12||h>14)?b:c};
@@ -690,7 +710,7 @@ function editRecur(k,yearly){const old=k>=0?S.recur[k]:null;const R=old?{...old}
  <div class="seg" style="margin-top:14px"><button type="button" data-a="b" data-v="p" aria-pressed="${R.book==='p'}">Личное</button><button type="button" data-a="b" data-v="b" aria-pressed="${R.book==='b'}">Бизнес</button></div>
  <div class="seg"><button type="button" data-a="t" data-v="exp" data-t="exp" aria-pressed="${R.type==='exp'}">Расход</button><button type="button" data-a="t" data-v="inc" aria-pressed="${R.type==='inc'}">Доход</button></div>
  <label class="f">Категория</label><button type="button" class="fld selb" data-a="rcat">${icBox(catObj(R.book,R.type,R.cat),'ic sm')}<span>${esc(R.cat)}</span></button>
- <label class="f">Сумма, €<input class="fld" id="ra" inputmode="decimal" value="${R.amt===''?'':String(R.amt).replace('.',',')}" placeholder="0,00"></label>
+ <label class="f">Сумма, ${CS}<input class="fld" id="ra" inputmode="decimal" value="${R.amt===''?'':String(R.amt).replace('.',',')}" placeholder="0,00"></label>
  ${Y?`<label class="f">Дата списания</label><button type="button" class="fld selb" data-a="rdm">${ic('cal')}<span>${R.day} ${MONG[R.month-1]}</span></button>`:`<label class="f">День месяца</label><button type="button" class="fld selb" data-a="rday">${ic('cal')}<span>${R.day} числа</span></button>`}
  <p class="lab">Оплата</p><div class="chips">${PAYS.map((p,i)=>`<button type="button" data-a="p" data-v="${p}" aria-pressed="${p===R.pay}">${ic(i?'card':'cash')}${p}</button>`).join('')}</div>
  ${old?`<div class="tg"><span>Активен</span>${sw('on',R.on!==false)}</div>`:''}<p class="err" id="re"></p>
@@ -835,7 +855,7 @@ function savForm(kind,pot,preset,edit){
  const title={in:`Отложить: ${potName(pot)}`,out:`Потратил из: ${potName(pot)}`,back:`Вернуть в кошелёк: ${potName(pot)}`}[kind];
  const draw=()=>{if(kind==='out'&&!cat)cat=cats('p','exp').find(c=>!c.h)?.n||'';
   const src=opt==='cash'?'Наличные':opt==='before'?'before':'Карта';if(kind==='in')place=opt==='card'?'card':opt==='before'?bplace:'env';
-  openSheet(`<h2>${esc(edit?'Изменить запись':title)}</h2><label class="f">Сумма, €<input class="fld" id="sa" inputmode="decimal" placeholder="0,00" value="${preset?String(preset).replace('.',','):''}"></label><p class="err" id="se"></p>
+  openSheet(`<h2>${esc(edit?'Изменить запись':title)}</h2><label class="f">Сумма, ${CS}<input class="fld" id="sa" inputmode="decimal" placeholder="0,00" value="${preset?String(preset).replace('.',','):''}"></label><p class="err" id="se"></p>
   ${kind==='in'?`<div class="sopts">${SAV_OPTS.map(([k,i,t,d])=>`<button type="button" class="sopt" data-a="opt" data-v="${k}" aria-pressed="${opt===k}">${ic(i==='atm'?'card':i)}<span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
    <button type="button" class="sbefore" data-a="opt" data-v="before" aria-pressed="${opt==='before'}">${ic('box')} Уже было отложено — кошельки не трогать</button>
    ${opt==='before'?`<p class="lab">Где лежат</p><div class="chips">${['env','card'].map(pl=>`<button type="button" data-a="bpl" data-v="${pl}" aria-pressed="${pl===bplace}">${ic(pl==='card'?'card':'cash')}${pl==='env'?'Отдельно наличными':'На карте'}</button>`).join('')}</div>`:''}`
@@ -908,7 +928,7 @@ function openDebts(){const act=S.debts.filter(d=>debtBal(d)>0.005),closed=S.debt
 function debtForm(id,dir,kind){const d=id?S.debts.find(x=>x.id===id):null;dir=d?d.dir:dir;kind=kind||(dir==='they'?'dgive':'dtake');let pay='Наличные',dt=today(),due=d?d.due||'':'';
  const T={dgive:'Дал в долг',dtake:'Взял в долг',dret:'Мне вернули',drepay:'Я отдал'}[kind];
  const draw=()=>openSheet(`<h2>${T}${d?' · '+esc(d.name):''}</h2>${d?'':`<label class="f">${dir==='they'?'Кому':'У кого'}<input class="fld" id="dn" placeholder="Например, Саша"></label>`}
- <label class="f">Сумма, €<input class="fld" id="da2" inputmode="decimal" placeholder="0,00" ${d&&(kind==='dret'||kind==='drepay')?`value="${String(debtBal(d)).replace('.',',')}"`:''}></label>
+ <label class="f">Сумма, ${CS}<input class="fld" id="da2" inputmode="decimal" placeholder="0,00" ${d&&(kind==='dret'||kind==='drepay')?`value="${String(debtBal(d)).replace('.',',')}"`:''}></label>
  ${d?'':'<label class="f">Заметка<input class="fld" id="dno" placeholder="необязательно"></label>'}
  <label class="f">${{dgive:'Когда дал',dtake:'Когда взял',dret:'Когда вернули',drepay:'Когда отдал'}[kind]}</label><div id="ddw">${dateBtn('dt',dt)}</div>
  ${kind==='dtake'?`<label class="f">Вернуть до <span class="sub">— необязательно</span></label><div id="duw" class="duw">${dateBtn('due',due,'Без срока')}${due?'<button type="button" class="btn ghost" data-a="nodue">Убрать</button>':''}</div>`:''}
@@ -1114,24 +1134,27 @@ function openSetup(){const E=$('#setup');E.hidden=false;let step=S.setupStep||(i
    <button type="button" class="lnk" data-s="skip">${T('Всё равно продолжить в браузере','Все одно продовжити в браузері')}</button>`;
   if(step===1)h=`<img src="icon.png" class="sl" alt=""><h1>Финансы</h1><p>Выберите язык · Оберіть мову</p><div class="opts"><button type="button" class="opt" data-s="ru">🇷🇺 Русский</button><button type="button" class="opt" data-s="uk">🇺🇦 Українська</button></div>`;
   if(step===2)h=`<h1>${T('Как вас зовут?','Як вас звати?')}</h1><p>${T('Имя видно только вам. В общей таблице по нему будет понятно, кто что добавил.','Ім\'я бачите лише ви. У спільній таблиці за ним буде зрозуміло, хто що додав.')}</p><input class="fld" id="sname" maxlength="24" placeholder="${T('Например, Аня','Наприклад, Аня')}" value="${esc(S.me||'')}" autocomplete="given-name"><button type="button" class="btn wide" data-s="name">${T('Дальше','Далі')}</button>`;
-  if(step===3)h=`<h1>${T('Где хранить данные?','Де зберігати дані?')}</h1><div class="opts col">
+  if(step===3)h=`<h1>${T('Основная валюта','Основна валюта')}</h1><p>${T('В ней считаются все итоги. Траты в других валютах приложение само переведёт по курсу.','У ній рахуються всі підсумки. Витрати в інших валютах застосунок сам переведе за курсом.')}</p><div class="opts col">${Object.keys(CUR).map(k=>`<button type="button" class="opt" data-s="cur:${k}">${CUR[k].s} · ${CUR[k].n[(S.lang||LANG)==='uk'?1:0]}</button>`).join('')}</div>`;
+  if(step===4)h=`<h1>${T('Где хранить данные?','Де зберігати дані?')}</h1><div class="opts col">
    <button type="button" class="opt big" data-s="local"><b>📱 ${T('Только на этом телефоне','Лише на цьому телефоні')}</b><small>${T('Без регистрации, ничего никуда не уходит. Копию можно сохранить файлом.','Без реєстрації, нічого нікуди не йде. Копію можна зберегти файлом.')}</small></button>
    <button type="button" class="opt big off" disabled><b>📊 ${T('Своя Google Таблица','Своя Google Таблиця')}</b><small>${T('Записи уходят в вашу таблицу, работает Apple Pay. Появится в следующем обновлении.','Записи йдуть у вашу таблицю, працює Apple Pay. З\'явиться в наступному оновленні.')}</small></button>
    <button type="button" class="opt big off" disabled><b>👥 ${T('Общая таблица на двоих-троих','Спільна таблиця на двох-трьох')}</b><small>${T('Ведёте учёт вместе, видно, кто что добавил. Появится в следующем обновлении.','Ведете облік разом, видно, хто що додав. З\'явиться в наступному оновленні.')}</small></button></div>
    <p class="sm">${T('Способ можно будет поменять позже в настройках.','Спосіб можна буде змінити пізніше в налаштуваннях.')}</p>`;
-  if(step===4)h=`<div class="okc">${ic('check')}</div><h1>${T('Готово!','Готово!')}</h1><p>${T('Нажмите «+» внизу, чтобы добавить первую трату. Категории можно поменять в настройках, там же включается раздел «Бизнес» и PIN-код.','Натисніть «+» унизу, щоб додати першу витрату. Категорії можна змінити в налаштуваннях, там же вмикається розділ «Бізнес» і PIN-код.')}</p><button type="button" class="btn wide" data-s="go">${T('Начать','Почати')}</button>`;
-  E.innerHTML=`<div class="scard gl" data-nt>${h}${step>=2&&step<=3?`<div class="sdots">${[2,3,4].map(k=>`<i class="${k<=step?'on':''}"></i>`).join('')}</div>`:''}</div>`};
+  if(step===5)h=`<div class="okc">${ic('check')}</div><h1>${T('Готово!','Готово!')}</h1><p>${T('Нажмите «+» внизу, чтобы добавить первую трату. Категории можно поменять в настройках, там же включается раздел «Бизнес» и PIN-код.','Натисніть «+» унизу, щоб додати першу витрату. Категорії можна змінити в налаштуваннях, там же вмикається розділ «Бізнес» і PIN-код.')}</p><button type="button" class="btn wide" data-s="go">${T('Начать','Почати')}</button>`;
+  E.innerHTML=`<div class="scard gl" data-nt>${h}${step>=2&&step<=4?`<div class="sdots">${[2,3,4,5].map(k=>`<i class="${k<=step?'on':''}"></i>`).join('')}</div>`:''}</div>`};
  E.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s;vib(8);
   if(a==='skip'){S.skipInstall=1;step=1}
   else if(a==='ru'||a==='uk'){S.setupStep=2;if(a!==(S.lang||LANG)||!S.lang)return setLang(a);step=2}
   else if(a==='name'){const n=$('#sname').value.trim();if(!n){$('#sname').focus();return}S.me=n;step=3}
-  else if(a==='local'){S.store='local';step=4}
+  else if(a.startsWith('cur:')){const c=a.slice(4);if(c!==S.cur||MAIN!==c){S.cur=c;S.setupStep=4;save();return location.reload()}step=4}
+  else if(a==='local'){S.store='local';step=5}
   else if(a==='go'){S.setup=1;delete S.setupStep;save();E.hidden=true;render();return}
   draw()};
  draw()}
 function openBiz(){openSheet(`<h2>${L2('Раздел «Бизнес»','Розділ «Бізнес»')}</h2><p class="lab" style="margin-top:0">${L2('Отдельный учёт для подработки, своего дела или Kleingewerbe: свои категории, счета, сводка для налоговой. Вверху появится переключатель «Личное / Бизнес».','Окремий облік для підробітку, своєї справи або Kleingewerbe: свої категорії, рахунки, зведення для податкової. Угорі з\'явиться перемикач «Особисте / Бізнес».')}</p><div class="tg" data-nt><span>${L2('Показывать раздел «Бизнес»','Показувати розділ «Бізнес»')}</span>${sw('biz',!!S.ui.biz)}</div>`,{click(a,b){if(a==='biz'){S.ui.biz=!S.ui.biz;if(!S.ui.biz)S.book='p';b.setAttribute('aria-checked',S.ui.biz);save();render()}}})}
 function openMe(){openSheet(`<div data-nt><h2>${L2('Профиль и язык','Профіль і мова')}</h2><label class="f">${L2('Ваше имя','Ваше ім\'я')}<input class="fld" id="mname" maxlength="24" value="${esc(S.me||'')}"></label><p class="lab">${L2('Язык','Мова')}</p><div class="chips"><button type="button" data-a="ru" aria-pressed="${!UKR}">Русский</button><button type="button" data-a="uk" aria-pressed="${UKR}">Українська</button></div>
- <p class="sub">${L2('Если записей ещё нет, названия категорий тоже поменяют язык.','Якщо записів ще немає, назви категорій теж змінять мову.')}</p><div class="act"><button type="button" class="btn" data-a="ok">${L2('Сохранить','Зберегти')}</button></div></div>`,{click(a){if(a==='ru'||a==='uk'){S.me=$('#mname').value.trim()||S.me;if((a==='uk')!==UKR)setLang(a)}if(a==='ok'){S.me=$('#mname').value.trim()||S.me;save();closeSheet();render()}}})}
+ <p class="sub">${L2('Если записей ещё нет, названия категорий тоже поменяют язык.','Якщо записів ще немає, назви категорій теж змінять мову.')}</p>
+ <p class="lab">${L2('Основная валюта','Основна валюта')}</p>${S.items.length?`<p class="sub">${CS} ${CUR[MAIN].n[UKR?1:0]}. ${L2('Поменять можно только до первой записи. Траты в других валютах выбирайте прямо в окне записи.','Змінити можна лише до першого запису. Витрати в інших валютах вибирайте просто у вікні запису.')}</p>`:`<div class="chips">${Object.keys(CUR).map(k=>`<button type="button" data-a="c:${k}" aria-pressed="${k===MAIN}">${CUR[k].s} ${k}</button>`).join('')}</div>`}<div class="act"><button type="button" class="btn" data-a="ok">${L2('Сохранить','Зберегти')}</button></div></div>`,{click(a){if(a.startsWith('c:')&&!S.items.length){S.cur=a.slice(2);save();if(S.cur!==MAIN)setTimeout(()=>location.reload(),150);return}if(a==='ru'||a==='uk'){S.me=$('#mname').value.trim()||S.me;if((a==='uk')!==UKR)setLang(a)}if(a==='ok'){S.me=$('#mname').value.trim()||S.me;save();closeSheet();render()}}})}
 function openAbout(){const ab=(t,ru,uk)=>`<div class="ab"><b>${t}</b><p>${L2(ru,uk)}</p></div>`;openSheet(`<div data-nt><h2>${L2('Об iPhone-версии','Про iPhone-версію')}</h2><p class="lab" style="margin-top:0">${L2('«Финансы» на iPhone работают как веб-приложение с экрана «Домой». Почти всё как в обычном приложении, но iPhone кое-что не разрешает:','«Фінанси» на iPhone працюють як вебзастосунок з екрана «Додому». Майже все як у звичайному застосунку, але iPhone дещо не дозволяє:')}</p>
  ${ab('🔔 '+L2('Напоминания по расписанию','Нагадування за розкладом'),'Вечернее напоминание и уведомление с итогами недели не приходят. Вместо этого итоги недели появляются плашкой при открытии приложения.','Вечірнє нагадування й сповіщення з підсумками тижня не приходять. Натомість підсумки тижня з\'являються плашкою під час відкриття застосунку.')}
  ${ab('🔒 '+L2('Вход по Face ID','Вхід за Face ID'),'Недоступен. Вместо него можно включить вход по PIN-коду: Настройки → Защита.','Недоступний. Натомість можна ввімкнути вхід за PIN-кодом: Налаштування → Захист.')}
@@ -1141,6 +1164,7 @@ function openAbout(){const ab=(t,ru,uk)=>`<div class="ab"><b>${t}</b><p>${L2(ru,
 $('#book').hidden=!S.ui.biz;applyUI();
 applyAnim();applyRecur();render();showLock();remind();
 if(!S.setup)openSetup();
+if(navigator.onLine)setTimeout(()=>fetchRates(today()).catch(()=>{}),2500);
 S.mov=S.mov.filter(m=>!(m.kind==='sout'&&m.item&&S.items.some(i=>i.id===m.item)));
 if(S.url&&!S._movSync){S._movSync=1;S.mov.forEach(m=>S.queue.push({op:'mupsert',id:m.id}));save()}
 if(S._migrated){delete S._migrated;await doBackup('перенос в новое хранилище',true);await writeFile()}
