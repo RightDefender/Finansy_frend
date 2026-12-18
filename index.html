@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Финансы</title>
+<meta name="theme-color" content="#1d2b2a">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Финансы">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="fonts/nunito.css">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="bg" aria-hidden="true"></div><div id="bg2" aria-hidden="true"></div><div id="fxl" aria-hidden="true"></div>
+<header class="top"><h1>Финансы<button type="button" id="tripb" class="tripb" hidden aria-label="Поездка"></button><span id="syncl" hidden aria-label="Синхронизация"></span></h1>
+<div class="seg gl" id="book" role="group" aria-label="Раздел"><button type="button" data-b="p">Личное</button><button type="button" data-b="b">Бизнес</button></div></header>
+<main class="wrap">
+<section id="v-list"></section>
+<section id="v-an" hidden></section>
+<section id="v-set" hidden></section>
+</main>
+<div class="mini gl" id="mini" aria-hidden="true"></div><button type="button" class="fab" id="add" aria-label="Добавить запись"></button><div class="qa gl" id="qa" hidden></div><div class="ptr" id="ptr" hidden></div>
+<nav class="nav gl"><div>
+<button type="button" data-v="list"></button><button type="button" data-v="an"></button><button type="button" data-v="set"></button>
+</div></nav>
+<div class="ov" id="sheet" hidden><div class="sh" role="dialog" aria-modal="true"><div class="grab"></div><div id="sb"></div></div></div>
+<div class="ov pk" id="pk" hidden><div class="sh" role="dialog" aria-modal="true"><div class="grab"></div><div id="pkb"></div></div></div>
+<div class="ov pv" id="pv" hidden><img alt="Фото чека"></div>
+<div class="ov" id="dlg" hidden><div class="dlg" role="alertdialog"><div id="dm"></div><div class="act" id="da"></div></div></div>
+<div class="toast" id="toast" hidden><span></span><button type="button" hidden>Отменить</button></div>
+<div class="lock" id="lock" hidden></div>
+<div id="setup" class="setup" hidden></div>
+<script src="i18n-uk.js"></script>
+<script src="version.js"></script>
+<script src="app.js"></script>
+</body></html>
