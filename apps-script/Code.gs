@@ -5,13 +5,15 @@
  *    разрешите доступ к своему аккаунту.
  * 3. Скопируйте адрес веб-приложения (…/exec) в приложение «Финансы»: Настройки → Google Таблица.
  * Листы «Операции», «Категории» и «Входящие» (оплаты Apple Pay) скрипт создаёт сам.
+ * Версия 1.2: общая таблица на 2–3 человек (колонка «Автор»). После замены кода:
+ *    «Управление развёртываниями → ✏️ → Новая версия → Развернуть» (адрес не меняется).
  */
 const SHEET = 'Операции';
 const CATS = 'Категории';
 const FOLDER = 'Чеки — Финансы';
 const INBOX = 'Входящие';
-const INHEAD = ['ID','Время','Сумма','Продавец','Карта','Забрано'];
-const HEAD = ['ID','Дата','Контур','Тип','Категория','Описание','Сумма','Месяц','Оплата','Чек','Чек сохранён','Номер счёта','Оплачено','Поездка'];
+const INHEAD = ['ID','Время','Сумма','Продавец','Карта','Забрано','Кто'];
+const HEAD = ['ID','Дата','Контур','Тип','Категория','Описание','Сумма','Месяц','Оплата','Чек','Чек сохранён','Номер счёта','Оплачено','Поездка','Автор'];
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.op === 'pay') return out_(Object.assign({ ok: true }, pay_(e.parameter)));
@@ -22,7 +24,7 @@ function doGet(e) {
   const rows = v.filter(r => r[0] !== '').map(r => [
     String(r[0]),
     r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'yyyy-MM-dd') : String(r[1]),
-    r[2], r[3], r[4], r[5], Number(r[6]) || 0, String(r[7]), r[8], r[9], r[10], r[11], r[12], r[13]
+    r[2], r[3], r[4], r[5], Number(r[6]) || 0, String(r[7]), r[8], r[9], r[10], r[11], r[12], r[13], String(r[14] || '')
   ]);
   const cs = SpreadsheetApp.getActive().getSheetByName(CATS);
   const cats = cs && cs.getLastRow() > 1 ? cs.getRange(2, 1, cs.getLastRow() - 1, 3).getValues().filter(r => r[2] !== '') : [];
@@ -118,13 +120,15 @@ function handle_(sh, d) {
   let link = r.photoUrl || '';
   if (r.photo) {
     const blob = Utilities.newBlob(Utilities.base64Decode(r.photo.split(',')[1]), 'image/jpeg', r.date + '_' + id + '.jpg');
-    link = folder_().createFile(blob).getUrl();
+    const file = folder_().createFile(blob);
+    if (r.shared) try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    link = file.getUrl();
   }
   const p = r.date.split('-').map(Number);
   const values = [id, new Date(p[0], p[1] - 1, p[2]), r.book === 'b' ? 'Фирма' : 'Личное', r.type === 'inc' ? 'Доход' : 'Расход',
     r.cat, r.note || '', r.amt, "'" + r.date.slice(0, 7), r.pay || '', link,
     r.book === 'b' && r.type === 'exp' ? (r.rcpt ? 'да' : 'нет') : '', r.inv || '',
-    r.book === 'b' && r.type === 'inc' ? (r.paid === false ? 'нет' : 'да') : '', r.tripName || ''];
+    r.book === 'b' && r.type === 'inc' ? (r.paid === false ? 'нет' : 'да') : '', r.tripName || '', r.by || ''];
   if (row) sh.getRange(row, 1, 1, values.length).setValues([values]);
   else sh.getRange(sh.getLastRow() + 1, 1, 1, values.length).setValues([values]);
   return { id: id, photoUrl: link };
@@ -166,7 +170,7 @@ function sheet_() {
     sh = first && first.getLastRow() === 0 && first.getName() !== CATS && first.getName() !== INBOX ? first.setName(SHEET) : ss.insertSheet(SHEET, 0);
     sh.setFrozenRows(1);
   }
-  if (sh.getRange(1, 14).getValue() !== 'Поездка') sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold');
+  if (sh.getRange(1, 15).getValue() !== 'Автор') sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold');
   if (!ss.getSheetByName(CATS)) { const c = ss.insertSheet(CATS); c.getRange(1, 1, 1, 3).setValues([['Контур', 'Тип', 'Категория']]).setFontWeight('bold'); }
   inbox_();
   return sh;
@@ -174,14 +178,15 @@ function sheet_() {
 function inbox_() {
   const ss = SpreadsheetApp.getActive();
   let ib = ss.getSheetByName(INBOX);
-  if (!ib) { ib = ss.insertSheet(INBOX); ib.getRange(1, 1, 1, INHEAD.length).setValues([INHEAD]).setFontWeight('bold'); ib.setFrozenRows(1); }
+  if (!ib) { ib = ss.insertSheet(INBOX); ib.setFrozenRows(1); }
+  if (ib.getRange(1, 7).getValue() !== 'Кто') ib.getRange(1, 1, 1, INHEAD.length).setValues([INHEAD]).setFontWeight('bold');
   return ib;
 }
 /** Оплата от команды Apple Pay: {op:'pay', amt:'12,48 €', who:'Lidl', card:'Visa'} */
 function pay_(d) {
   const ib = inbox_();
   const id = 'P' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-  ib.appendRow([id, new Date(), String(d.amt == null ? '' : d.amt), String(d.who || ''), String(d.card || ''), '']);
+  ib.appendRow([id, new Date(), String(d.amt == null ? '' : d.amt), String(d.who || ''), String(d.card || ''), '', String(d.by || '').trim()]);
   return { id: id };
 }
 /** Новые оплаты для приложения */
@@ -189,7 +194,7 @@ function inboxList_() {
   const ib = inbox_(), n = ib.getLastRow() - 1;
   if (n < 1) return [];
   return ib.getRange(2, 1, n, INHEAD.length).getValues().filter(r => r[0] !== '' && r[5] === '')
-    .map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : Date.now(), amt: String(r[2]), who: String(r[3]), card: String(r[4]) }));
+    .map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : Date.now(), amt: String(r[2]), who: String(r[3]), card: String(r[4]), by: String(r[6] || '') }));
 }
 function inboxAck_(ids) {
   const ib = inbox_(), n = ib.getLastRow() - 1;

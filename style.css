@@ -548,3 +548,8 @@ html.ios.kbo .nav{visibility:hidden}
 .stn{width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center;font-weight:800;flex:none}
 .stp .btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.stp .btn svg.i{width:17px;height:17px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;padding:10px 12px;border-radius:14px;background:rgb(255 255 255/.08);border:1px solid var(--edge);font-size:14px}.kv b{font-family:ui-monospace,Menlo,monospace}
+/* 1.2 общая таблица */
+.whob{display:flex;gap:6px;margin:0 0 8px}.whob button{flex:1;padding:8px 6px;border-radius:14px;font-weight:700;font-size:14px;background:rgb(255 255 255/.08);border:1px solid var(--edge);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.whob button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.whos{margin:-2px 4px 10px;font-size:13px;color:var(--mut);text-align:center}.whos span{opacity:.7}
+#jcode{font-family:ui-monospace,Menlo,monospace;font-size:13px;resize:none}
