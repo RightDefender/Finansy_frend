@@ -193,12 +193,19 @@ attachSwipe($('#sheet .sh'),()=>closeSheet());
   if(nd>55){np.style.transform='translate3d(0,110%,0)';np.addEventListener('transitionend',()=>{np.hidden=true;np.style.transform='';drawAmt()},{once:true});setTimeout(()=>{if(!np.hidden){np.hidden=true;np.style.transform='';drawAmt()}},320);vib(8)}else np.style.transform=''})}
 let H0=window.innerHeight,kbNow=0;
 window.addEventListener('orientationchange',()=>setTimeout(()=>{H0=window.innerHeight;setKb(0)},400));
-function setKb(h){h=Math.max(0,Math.round(h||0));if(h<40)h=0;kbNow=h;document.documentElement.style.setProperty('--kb',h+'px');
+function setKb(h){h=Math.max(0,Math.round(h||0));if(typeof IOSW!=='undefined'&&IOSW)h=0;if(h<40)h=0;kbNow=h;document.documentElement.style.setProperty('--kb',h+'px');
  if(!h){window.scrollTo(0,window.scrollY);if(window.innerHeight>H0)H0=window.innerHeight;return}
  const a=document.activeElement;if(a&&a.matches('input,textarea'))setTimeout(()=>a.scrollIntoView({block:'center',behavior:'smooth'}),80)}
 const kbFrom=i=>setKb((i&&i.keyboardHeight||0)-Math.max(0,H0-window.innerHeight));
 if(P.Keyboard){P.Keyboard.addListener('keyboardDidShow',kbFrom);P.Keyboard.addListener('keyboardWillHide',()=>setKb(0));P.Keyboard.addListener('keyboardDidHide',()=>setKb(0))}
-if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const vh=visualViewport.height;if(vh>=H0*0.85||vh>=window.innerHeight*0.98&&!P.Keyboard){if(kbNow)setKb(0)}else if(!P.Keyboard)setKb(window.innerHeight-vh)});
+// iPhone (Safari и приложение с экрана «Домой») сам сдвигает страницу над клавиатурой.
+// Поэтому на iOS окно не поднимаем вручную, а подгоняем под видимую часть экрана.
+const IOSW=!P.Keyboard&&(/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(IOSW&&window.visualViewport){const vv=visualViewport,R=document.documentElement;R.classList.add('ios');
+ const fit=()=>{R.style.setProperty('--vvh',vv.height+'px');R.style.setProperty('--vvt',vv.offsetTop+'px');const open=vv.height<window.innerHeight*0.85;R.classList.toggle('kbo',open);
+  if(open){const a=document.activeElement;if(a&&a.matches('input,textarea'))setTimeout(()=>a.scrollIntoView({block:'nearest'}),60)}};
+ vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);fit()}
+if(window.visualViewport&&!IOSW)visualViewport.addEventListener('resize',()=>{const vh=visualViewport.height;if(vh>=H0*0.85||vh>=window.innerHeight*0.98&&!P.Keyboard){if(kbNow)setKb(0)}else if(!P.Keyboard)setKb(window.innerHeight-vh)});
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!a.matches('input,textarea,select'))setKb(0)},250));
 window.addEventListener('resize',()=>{if(window.innerHeight>=H0*0.9&&kbNow)setKb(0);if(window.innerHeight>H0)H0=window.innerHeight});
 $('#sheet').addEventListener('focusin',e=>{if(e.target.matches('input.fld')&&$('#np')&&!$('#np').hidden){$('#np').hidden=true;drawAmt()}});
@@ -262,7 +269,7 @@ function render(){
 }
 
 /* ---------- записи ---------- */
-$('#v-list').innerHTML=`<div class="hero gl" id="hero"></div><div id="wal"></div>
+$('#v-list').innerHTML=`<div id="payc" class="payc"></div><div class="hero gl" id="hero"></div><div id="wal"></div>
 <div class="sbar"><input id="q" type="search" placeholder="Поиск по комментарию" autocomplete="off" aria-label="Поиск"><button type="button" id="qc" class="selb gl" aria-label="Категория"></button></div><div id="lst"></div>`;
 function movEffect(m,p){// влияние движения (накопления/долги) на кошелёк p
  switch(m.kind){case 'sin':if(m.pay==='before')return 0;return (m.pay===p?-m.amt:0)+(m.place==='card'&&p==='Карта'?m.amt:0);
@@ -276,7 +283,7 @@ function addMov(m){S.mov.push(m);enqueue('mupsert',m)}
 function delMov(id){const m=S.mov.find(x=>x.id===id);if(!m)return;S.mov=S.mov.filter(x=>x.id!==id);enqueue('mdelete',m)}
 const debtBal=d=>r2(S.mov.reduce((t,m)=>m.debt===d.id?t+(m.kind==='dgive'||m.kind==='dtake'?m.amt:m.kind==='dret'||m.kind==='drepay'?-m.amt:0):t,0));
 const newId=()=>'A'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-function row(i){const c=catObj(i.book,i.type,i.cat);const sub=[i.orig?fmtO(i.orig)+(i.orig.approx?' ≈':''):'',i.sav?(i.sav==='nz'?'из НЗ':'из копилки'):i.pay,i.note,i.photo||i.photoUrl?'чек':'',i.book==='b'&&i.type==='inc'&&i.paid===false?'не оплачено':''].filter(Boolean).join(' · ');
+function row(i){const c=catObj(i.book,i.type,i.cat);const sub=[i.orig?fmtO(i.orig)+(i.orig.approx?' ≈':''):'',i.sav?(i.sav==='nz'?'из НЗ':'из копилки'):i.pay,i.note,i.photo||i.photoUrl?'чек':'',i.book==='b'&&i.type==='inc'&&i.paid===false?'не оплачено':'',i.auto?L2('не подтверждено','не підтверджено'):''].filter(Boolean).join(' · ');
  return `<li class="sw-li${i.id===flashId?' flash':''}"><span class="sbg" aria-hidden="true">${ic('trash')}${ic('trash')}</span><button type="button" class="sedit" data-ed="${esc(i.id)}" aria-label="Редактировать">${ic('edit')}</button><button type="button" class="sdel" data-del="${esc(i.id)}" aria-label="Удалить">${ic('trash')}</button><button type="button" class="it" data-id="${esc(i.id)}">${icBox(c)}<span class="tx"><b>${esc(i.cat)}</b><small>${esc(sub||'—')}</small></span><span class="am ${i.type}">${i.type==='inc'?'+':'−'}${fmt(i.amt)}</span></button></li>`}
 function dayGroups(list){const by={};list.forEach(i=>(by[i.date]??=[]).push(i));return Object.entries(by).map(([d,a])=>`<div class="dcard" id="d-${d}"><h3 class="day"><span>${esc(dayName(d))}</span><span>${fmtS(inc(a)-exp(a))}</span></h3><ul>${a.map(row).join('')}</ul></div>`).join('')}
 const sortD=a=>a.slice().sort((x,y)=>y.date.localeCompare(x.date)||y.ts-x.ts);
@@ -289,7 +296,7 @@ function renderList(){
  const its=inMonth(S.book,cur),I=inc(its),E=exp(its);
  $('#hero').innerHTML=`<div class="mn"><button type="button" data-m="-1" aria-label="Предыдущий месяц">${ic('cl')}</button><span class="pick" data-pick="1">${mName(cur)}</span><button type="button" data-m="1" aria-label="Следующий месяц">${ic('cr')}</button></div>
  <p class="lab2">Итог за месяц</p><p class="big" id="bigv" data-v="${lastBig}">${fmtS(lastBig)}</p><div class="io"><div><small>Доходы</small><b>${fmt(I)}</b></div><div><small>Расходы</small><b>${fmt(E)}</b></div></div>${spark(its)}`;
- countTo($('#bigv'),r2(I-E));lastBig=r2(I-E);
+ countTo($('#bigv'),r2(I-E));lastBig=r2(I-E);if(typeof drawPayC==='function')try{drawPayC()}catch(e){}
  $('#mini').innerHTML=`<span>${esc(mName(cur,{month:'long'}))}</span><b>${fmtS(r2(I-E))}</b><small>−${fmt0(E)}</small>`;
  const wb=PAYS.map(p=>walletBal(S.book,p)),pr=pendingRep(),pw=pendingWeek();
  const yd=cur===curYM()?yearDue().filter(r=>r.book===S.book):[];
@@ -440,7 +447,7 @@ function entryClick(a,b){
   if($('#finv'))rec.inv=$('#finv').value.trim();
   if(rec.book==='b'&&rec.type==='inc'&&rec.paid===undefined)rec.paid=true;
   if(F.id){S.items[S.items.findIndex(i=>i.id===F.id)]=rec}else{rec.id=newId();rec.ts=Date.now();if(S.trip&&S.trip.on&&F.inTrip!==false&&rec.book==='p')rec.trip=S.trip.id;S.items.push(rec)}flashId=rec.id;setTimeout(()=>{flashId=''},2500);
-  delete rec.sample;
+  delete rec.sample;if(rec.auto){delete rec.auto;if(typeof payRemember==='function')payRemember(rec);setTimeout(()=>typeof payBadge==='function'&&payBadge(),50)}
   if(!NATIVE&&rec.photo){const ph=rec.photo,id=rec.id;idb('put',id,ph).then(()=>{const it=S.items.find(i=>i.id===id);if(it&&it.photo){it.pfile='idb:'+id;delete it.photo;save()}})}
   if(NATIVE&&FS&&rec.photo){const ph=rec.photo,id=rec.id;FS.writeFile({path:'photos/'+id+'.jpg',directory:DIR,data:ph.split(',')[1],recursive:true}).then(()=>{const it=S.items.find(i=>i.id===id);if(it&&it.photo){it.pfile='photos/'+id+'.jpg';delete it.photo;save()}}).catch(e=>logErr('Фото: '+e.message))}
   enqueue('upsert',rec);
@@ -644,12 +651,12 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-copy]')){const 
 /* ---------- настройки ---------- */
 function renderSet(){
  const pend=S.queue.length,sv=S.url?(pend?`ждут отправки: ${pend}`:'всё отправлено'):'не подключена';
- const L=[['sync','cloud','Google Таблица',sv],['cats','grid','Категории','добавить, переименовать, скрыть, значки'],['limits','target','Лимиты','на месяц по категориям'],['recur','repeat','Регулярные платежи',S.recur.filter(r=>r.freq!=='y').length?`${S.recur.filter(r=>r.freq!=='y').length} настроено`:'аренда, страховки, подписки'],['yearly','cal','Годовые платежи',(()=>{const y=S.recur.filter(r=>r.freq==='y'&&r.on!==false&&r.type==='exp');return y.length?`${y.length} ${plur(y.length,'платёж','платежа','платежей')} · ${fmt0(y.reduce((t,r)=>t+r.amt,0))} в год`:'Kfz-Steuer, страховки, раз в год'})()],['wallets','wallet','Кошельки','наличные и карта для сверки'],['sav','piggy','Накопления',(()=>{const t=potBal(null);return t>0?`отложено ${fmt0(t)}`:'НЗ и цели-копилки'})()],['debts','handshake','Долги',(()=>{const a=S.debts.filter(d=>d.dir==='they').reduce((t,d)=>t+debtBal(d),0),b=S.debts.filter(d=>d.dir==='me').reduce((t,d)=>t+debtBal(d),0);return a||b?`мне должны ${fmt0(a)} · я должен ${fmt0(b)}`:'кто кому должен'})()],['trip','plane','Поездка',S.trip&&S.trip.on?'вы в поездке':S.trips.length?`прошлых поездок: ${S.trips.length}`:'режим поездки и итоги'],['bg','image','Фон',{season:'по сезону, меняется каждую неделю',week:'новый каждую неделю',fixed:'один выбранный',custom:'мои фото'}[S.bg.mode]],['lock','lock','Защита',S.lock.pin?(S.lock.bio?'PIN и отпечаток':'PIN-код'):'выключена'],['remind','bell','Напоминания',[S.remind.on?`вечером в ${S.remind.time}`:'',S.week.on?`сводка в воскресенье ${S.week.time}`:''].filter(Boolean).join(' · ')||'выключены'],['anim','leaf','Анимации',{full:'полные',min:'минимальные',off:'выключены'}[S.anim]],['snd','music','Звуки и вибрация',[S.snd.on?'звуки вкл.':'звуки выкл.',S.snd.vib?'вибрация вкл.':'вибрация выкл.'].join(', ')],['data','data','Данные и копии',S.bk.at?`копия: ${new Date(S.bk.at).toLocaleDateString(LOC,{day:'numeric',month:'short'})}`:'копии, экспорт, журнал ошибок']];
+ const L=[['sync','cloud','Google Таблица',sv],...(S.url?[['apay','card','Apple Pay',L2('автоматическая запись оплат','автоматичний запис оплат')]]:[]),['cats','grid','Категории','добавить, переименовать, скрыть, значки'],['limits','target','Лимиты','на месяц по категориям'],['recur','repeat','Регулярные платежи',S.recur.filter(r=>r.freq!=='y').length?`${S.recur.filter(r=>r.freq!=='y').length} настроено`:'аренда, страховки, подписки'],['yearly','cal','Годовые платежи',(()=>{const y=S.recur.filter(r=>r.freq==='y'&&r.on!==false&&r.type==='exp');return y.length?`${y.length} ${plur(y.length,'платёж','платежа','платежей')} · ${fmt0(y.reduce((t,r)=>t+r.amt,0))} в год`:'Kfz-Steuer, страховки, раз в год'})()],['wallets','wallet','Кошельки','наличные и карта для сверки'],['sav','piggy','Накопления',(()=>{const t=potBal(null);return t>0?`отложено ${fmt0(t)}`:'НЗ и цели-копилки'})()],['debts','handshake','Долги',(()=>{const a=S.debts.filter(d=>d.dir==='they').reduce((t,d)=>t+debtBal(d),0),b=S.debts.filter(d=>d.dir==='me').reduce((t,d)=>t+debtBal(d),0);return a||b?`мне должны ${fmt0(a)} · я должен ${fmt0(b)}`:'кто кому должен'})()],['trip','plane','Поездка',S.trip&&S.trip.on?'вы в поездке':S.trips.length?`прошлых поездок: ${S.trips.length}`:'режим поездки и итоги'],['bg','image','Фон',{season:'по сезону, меняется каждую неделю',week:'новый каждую неделю',fixed:'один выбранный',custom:'мои фото'}[S.bg.mode]],['lock','lock','Защита',S.lock.pin?(S.lock.bio?'PIN и отпечаток':'PIN-код'):'выключена'],['remind','bell','Напоминания',[S.remind.on?`вечером в ${S.remind.time}`:'',S.week.on?`сводка в воскресенье ${S.week.time}`:''].filter(Boolean).join(' · ')||'выключены'],['anim','leaf','Анимации',{full:'полные',min:'минимальные',off:'выключены'}[S.anim]],['snd','music','Звуки и вибрация',[S.snd.on?'звуки вкл.':'звуки выкл.',S.snd.vib?'вибрация вкл.':'вибрация выкл.'].join(', ')],['data','data','Данные и копии',S.bk.at?`копия: ${new Date(S.bk.at).toLocaleDateString(LOC,{day:'numeric',month:'short'})}`:'копии, экспорт, журнал ошибок']];
  if(!NATIVE){const k=L.findIndex(x=>x[0]==='remind');if(k>=0)L.splice(k,1)}
  L.push(['biz','briefcase','Раздел «Бизнес»',S.ui.biz?'Включён':'Для подработки или своего дела'],['me','user','Профиль и язык',`${S.me||'Без имени'} · ${LANG==='uk'?'Українська':'Русский'}`],['about','info','Об iPhone-версии','Что работает иначе, чем на Android']);
  $('#v-set').innerHTML=`<section class="sec gl lst" style="margin-top:12px">${L.map(([k,i,n,s])=>`<button type="button" class="li" data-set="${k}"><span class="ic" style="background:rgb(255 255 255/.14)">${ic(i)}</span><span class="tx"><b>${n}</b><small>${esc(s)}</small></span><span class="chev">${ic('cr')}</span></button>`).join('')}</section><p class="note" style="text-align:center">Финансы · версия ${esc(window.APP_VER||'1.0')}</p>`;
 }
-$('#v-set').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b)return;({sync:openSync,cats:()=>openCats(),limits:openLimits,recur:openRecurList,yearly:openYearList,wallets:openWallets,bg:openBg,lock:openLock,remind:openRemind,snd:openSnd,data:openData,sav:openSavings,debts:openDebts,trip:openTrip,anim:openAnim,biz:openBiz,me:openMe,about:openAbout})[b.dataset.set]()});
+$('#v-set').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b)return;({sync:()=>S.url?openSync():openSheetSetup(),apay:()=>openApplePay(),cats:()=>openCats(),limits:openLimits,recur:openRecurList,yearly:openYearList,wallets:openWallets,bg:openBg,lock:openLock,remind:openRemind,snd:openSnd,data:openData,sav:openSavings,debts:openDebts,trip:openTrip,anim:openAnim,biz:openBiz,me:openMe,about:openAbout})[b.dataset.set]()});
 
 /* категории */
 let CE={b:'p',t:'exp'};
@@ -1137,7 +1144,7 @@ function openSetup(){const E=$('#setup');E.hidden=false;let step=S.setupStep||(i
   if(step===3)h=`<h1>${T('Основная валюта','Основна валюта')}</h1><p>${T('В ней считаются все итоги. Траты в других валютах приложение само переведёт по курсу.','У ній рахуються всі підсумки. Витрати в інших валютах застосунок сам переведе за курсом.')}</p><div class="opts col">${Object.keys(CUR).map(k=>`<button type="button" class="opt" data-s="cur:${k}">${CUR[k].s} · ${CUR[k].n[(S.lang||LANG)==='uk'?1:0]}</button>`).join('')}</div>`;
   if(step===4)h=`<h1>${T('Где хранить данные?','Де зберігати дані?')}</h1><div class="opts col">
    <button type="button" class="opt big" data-s="local"><b>📱 ${T('Только на этом телефоне','Лише на цьому телефоні')}</b><small>${T('Без регистрации, ничего никуда не уходит. Копию можно сохранить файлом.','Без реєстрації, нічого нікуди не йде. Копію можна зберегти файлом.')}</small></button>
-   <button type="button" class="opt big off" disabled><b>📊 ${T('Своя Google Таблица','Своя Google Таблиця')}</b><small>${T('Записи уходят в вашу таблицу, работает Apple Pay. Появится в следующем обновлении.','Записи йдуть у вашу таблицю, працює Apple Pay. З\'явиться в наступному оновленні.')}</small></button>
+   <button type="button" class="opt big" data-s="sheet"><b>📊 ${T('Своя Google Таблица','Своя Google Таблиця')}</b><small>${T('Записи уходят в вашу таблицу на Google Диске, работает Apple Pay. Подключение один раз, 3–5 минут.','Записи йдуть у вашу таблицю на Google Диску, працює Apple Pay. Підключення один раз, 3–5 хвилин.')}</small></button>
    <button type="button" class="opt big off" disabled><b>👥 ${T('Общая таблица на двоих-троих','Спільна таблиця на двох-трьох')}</b><small>${T('Ведёте учёт вместе, видно, кто что добавил. Появится в следующем обновлении.','Ведете облік разом, видно, хто що додав. З\'явиться в наступному оновленні.')}</small></button></div>
    <p class="sm">${T('Способ можно будет поменять позже в настройках.','Спосіб можна буде змінити пізніше в налаштуваннях.')}</p>`;
   if(step===5)h=`<div class="okc">${ic('check')}</div><h1>${T('Готово!','Готово!')}</h1><p>${T('Нажмите «+» внизу, чтобы добавить первую трату. Категории можно поменять в настройках, там же включается раздел «Бизнес» и PIN-код.','Натисніть «+» унизу, щоб додати першу витрату. Категорії можна змінити в налаштуваннях, там же вмикається розділ «Бізнес» і PIN-код.')}</p><button type="button" class="btn wide" data-s="go">${T('Начать','Почати')}</button>`;
@@ -1148,7 +1155,8 @@ function openSetup(){const E=$('#setup');E.hidden=false;let step=S.setupStep||(i
   else if(a==='name'){const n=$('#sname').value.trim();if(!n){$('#sname').focus();return}S.me=n;step=3}
   else if(a.startsWith('cur:')){const c=a.slice(4);if(c!==S.cur||MAIN!==c){S.cur=c;S.setupStep=4;save();return location.reload()}step=4}
   else if(a==='local'){S.store='local';step=5}
-  else if(a==='go'){S.setup=1;delete S.setupStep;save();E.hidden=true;render();return}
+  else if(a==='sheet'){S.store='local';S.wantSheet=1;step=5}
+  else if(a==='go'){S.setup=1;delete S.setupStep;const w=S.wantSheet;delete S.wantSheet;save();E.hidden=true;render();if(w)setTimeout(openSheetSetup,350);return}
   draw()};
  draw()}
 function openBiz(){openSheet(`<h2>${L2('Раздел «Бизнес»','Розділ «Бізнес»')}</h2><p class="lab" style="margin-top:0">${L2('Отдельный учёт для подработки, своего дела или Kleingewerbe: свои категории, счета, сводка для налоговой. Вверху появится переключатель «Личное / Бизнес».','Окремий облік для підробітку, своєї справи або Kleingewerbe: свої категорії, рахунки, зведення для податкової. Угорі з\'явиться перемикач «Особисте / Бізнес».')}</p><div class="tg" data-nt><span>${L2('Показывать раздел «Бизнес»','Показувати розділ «Бізнес»')}</span>${sw('biz',!!S.ui.biz)}</div>`,{click(a,b){if(a==='biz'){S.ui.biz=!S.ui.biz;if(!S.ui.biz)S.book='p';b.setAttribute('aria-checked',S.ui.biz);save();render()}}})}
@@ -1159,11 +1167,109 @@ function openAbout(){const ab=(t,ru,uk)=>`<div class="ab"><b>${t}</b><p>${L2(ru,
  ${ab('🔔 '+L2('Напоминания по расписанию','Нагадування за розкладом'),'Вечернее напоминание и уведомление с итогами недели не приходят. Вместо этого итоги недели появляются плашкой при открытии приложения.','Вечірнє нагадування й сповіщення з підсумками тижня не приходять. Натомість підсумки тижня з\'являються плашкою під час відкриття застосунку.')}
  ${ab('🔒 '+L2('Вход по Face ID','Вхід за Face ID'),'Недоступен. Вместо него можно включить вход по PIN-коду: Настройки → Защита.','Недоступний. Натомість можна ввімкнути вхід за PIN-кодом: Налаштування → Захист.')}
  ${ab('📳 '+L2('Вибрация','Вібрація'),'При нажатиях телефон не вибрирует, звуки работают.','Під час натискань телефон не вібрує, звуки працюють.')}
- ${ab('💳 Apple Pay','Оплаты через Apple Pay смогут записываться сами через приложение «Команды», но только если данные хранятся в Google Таблице. Появится в следующем обновлении.','Оплати через Apple Pay зможуть записуватися самі через застосунок «Команди», але лише якщо дані зберігаються в Google Таблиці. З\'явиться в наступному оновленні.')}
+ ${ab('💳 Apple Pay','Оплаты Apple Pay записываются сами через приложение «Команды», но только если подключена своя Google Таблица: Настройки → Google Таблица, потом Настройки → Apple Pay.','Оплати Apple Pay записуються самі через застосунок «Команди», але лише якщо підключено свою Google Таблицю: Налаштування → Google Таблиця, потім Налаштування → Apple Pay.')}
  ${ab('💾 '+L2('Где хранятся данные','Де зберігаються дані'),'В режиме «Только на телефоне» всё хранится в памяти приложения. Иногда сохраняйте копию файлом: Настройки → Данные и копии → Отправить копию. Не удаляйте иконку с экрана «Домой»: вместе с ней iPhone удаляет и данные.','У режимі «Лише на телефоні» все зберігається в пам\'яті застосунку. Іноді зберігайте копію файлом: Налаштування → Дані й копії → Надіслати копію. Не видаляйте іконку з екрана «Додому»: разом із нею iPhone видаляє й дані.')}</div>`)}
+/* ---------- 1.1: Google Таблица и Apple Pay ---------- */
+S.pay=S.pay||{map:{},seen:[]};S.pay.map=S.pay.map||{};S.pay.seen=S.pay.seen||[];
+const SHOPS=[
+ [/(атб|сільпо|сильпо|новус|фора|ашан|варус|biedronka|żabka|zabka|auchan|carrefour|netto)/i,'Продукты и супермаркеты'],
+ [/(wog|okko|socar|upg|orlen|окко)/i,'Авто: топливо и мойка'],
+ [/\b(rewe|lidl|aldi|edeka|penny|netto|kaufland|norma|globus|real|tegut|nahkauf|marktkauf|famila|denns|alnatura|bio company|mix markt|wasgau|combi|hit markt)\b/i,'Продукты и супермаркеты'],
+ [/\b(mcdonald'?s?|burger king|kfc|subway|starbucks|backwerk|bäckerei|baeckerei|backhaus|kamps|ditsch|cafe|café|döner|doener|pizza|pizzeria|lieferando|wolt|uber eats|restaurant|imbiss|tchibo|vapiano|nordsee)\b/i,'Кафе, доставка и фастфуд'],
+ [/\b(tamoil|aral|shell|esso|jet|totalenergies|total|avia|agip|eni|tankstelle|star|hem|westfalen|orlen|waschpark|waschstra(ss|ß)e)\b/i,'Авто: топливо и мойка'],
+ [/\b(apotheke|apo)\b/i,'Медикаменты и здоровье'],
+ [/\b(hagebau(markt)?|obi|bauhaus|hornbach|toom|ikea|poco|roller|xxxlutz|jysk|depot|action|tedi|woolworth|thomas philipps|dm|dm-drogerie|rossmann|müller|mueller|budni)\b/i,'Дом, быт и мебель'],
+ [/\b(db|deutsche bahn|bahn|flixbus|flixtrain|bvg|mvv|hvv|rmv|vrr|kvb|üstra|vag|rnv|swb|tier|lime|bolt|uber)\b/i,'Транспорт и поездки'],
+ [/\b(h&m|zara|primark|c&a|deichmann|snipes|zalando|about you|tk maxx|new yorker|peek|breuninger|kik|takko|decathlon)\b/i,'Одежда и обувь'],
+ [/\b(amazon|amzn|ebay|mediamarkt|media markt|saturn|otto|temu|aliexpress|shein|conrad|cyberport|alternate)\b/i,'Покупки и вещи'],
+ [/\b(netflix|spotify|apple\.com|itunes|google|vodafone|telekom|o2|1&1|congstar|disney|youtube|dazn|audible)\b/i,'Интернет, связь и подписки'],
+ [/\b(kino|cinemaxx|uci|cineplex|steam|playstation|xbox|nintendo|eventim)\b/i,'Отдых, подарки и развлечения'],
+ [/\b(friseur|barber|mcfit|fitx|clever fit|urban sports|john reed)\b/i,'Спорт, уход и парикмахер']];
+const SHORTUP=/^(атб|wog|okko|upg|rewe|obi|dm|db|kfc|jet|hem|eni|bvg|mvv|hvv|rmv|vrr|kvb|vag|rnv|swb|uci|o2|h&m|c&a|kik|apo)$/i;
+function shopInfo(w){let s=String(w||'').replace(/\s+/g,' ').trim();
+ for(const [re,cat] of SHOPS){const m=s.match(re);if(m){const b=m[0];const nm=SHORTUP.test(b)?b.toUpperCase():b.replace(/(^|[\s-])(\S)/g,(x,p,c)=>p+c.toUpperCase()).replace(/\B\S+/g,x=>x.toLowerCase()).replace(/(^|[\s-])(\S)/g,(x,p,c)=>p+c.toUpperCase());return{name:nm,key:b.toLowerCase().replace(/[^a-zа-я0-9&]+/gi,''),cat}}}
+ let c=s.replace(/\bco\s?rporation\b|\bcorporation\b|\blimited\b/gi,' ').replace(/\b(gmbh|gmb|gm|ohg|kg|ag|mbh|e\.?\s?k\.?|se|co|u\.|und|vertriebs?|vertrieb|zweigniederlassung|filiale|sagt danke|europe|deutschland|sarl|s\.a\.r\.l\.|ltd|inc)\b\.?/gi,' ').replace(/[*#]+/g,' ').replace(/\s+/g,' ').trim();
+ const ws=c.split(' ').filter(Boolean).slice(0,3);c=ws.join(' ')||s||'Оплата';
+ const nm=c.length>2&&c===c.toUpperCase()?c.toLowerCase().replace(/(^|[\s-])(\S)/g,(x,p,k)=>p+k.toUpperCase()):c;
+ return{name:nm,key:ws.slice(0,2).join(' ').toLowerCase(),cat:null}}
+const payKey=n=>shopInfo(n).key;
+const pendingPays=()=>S.items.filter(i=>i.auto);
+const hasCat=(t,n)=>n&&cats('p',t).some(c=>c.n===n&&!c.h);
+const catL=(t,n)=>!n?null:hasCat(t,n)?n:(window.UK&&UK[n]&&hasCat(t,UK[n])?UK[n]:null);
+const otherCat=t=>{const l=cats('p',t).filter(c=>!c.h);return(t==='exp'?l.find(c=>/^(прочие расходы|інші витрати)$/i.test(c.n)||c.n===(window.UK&&UK['Прочие расходы'])):l.find(c=>/прочие поступл/i.test(c.n)))?.n||l[l.length-1]?.n||'Прочие расходы'};
+function payBadge(){drawPayC()}
+function drawPayC(){const el=$('#payc');if(!el)return;const L=pendingPays();const n=L.length;
+ if(!n){if(el.innerHTML){el.classList.add('out');setTimeout(()=>{if(!pendingPays().length){el.innerHTML='';el.classList.remove('out')}},300)}return}
+ const last=L.slice().sort((a,b)=>b.ts-a.ts)[0];
+ el.classList.remove('out');el.innerHTML=`<button type="button" class="payb gl" data-pays="1"><span class="pbi">${ic('card')}<i>${n}</i></span><span class="tx"><b>${n} ${UKR?plur(n,'нова оплата','нові оплати','нових оплат'):plur(n,'новая оплата','новые оплаты','новых оплат')}</b><small>${esc(fmt(last.amt))} · ${esc(last.note)}${n>1?L2(' и ещё ',' і ще ')+(n-1):''}</small></span>${ic('cr')}</button>`}
+function payRemember(i){const k=payKey(i.note.replace(/ \(PayPal\)$/,''));if(k)S.pay.map[k]={cat:i.cat,type:i.type}}
+function payConfirm(i){if(!i)return;delete i.auto;payRemember(i);enqueue('upsert',i)}
+function openPays(){const L=pendingPays().sort((a,b)=>b.ts-a.ts);if(!L.length){closeSheet();render();payBadge();return}
+ const ask=L.filter(i=>i.auto===2).length,ok=L.length-ask;
+ const tm=i=>new Date(i.ts).toLocaleString(LOC,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ openSheet(`<h2>${L2('Новые оплаты','Нові оплати')}</h2><p class="sub" style="margin-top:-4px">${L2('Уже учтены в итогах. Если категория угадана, нажмите ✓. Нажмите на категорию, чтобы выбрать другую: магазин запомнится.','Вже враховані в підсумках. Якщо категорію вгадано, натисніть ✓. Натисніть на категорію, щоб вибрати іншу: магазин запам\'ятається.')}</p>
+ <ul class="pls">${L.map(i=>{const c=catObj('p',i.type,i.cat);return`<li class="pli${i.auto===2?' ask':''}"><div class="plh"><b class="am ${i.type}">${i.type==='inc'?'+':'−'}${fmt(i.amt)}</b><span class="tx"><b>${esc(i.note)}</b><small>${esc(tm(i))} · ${esc(i.src||'')}</small></span><button type="button" class="pld" data-a="del" data-id="${esc(i.id)}" aria-label="Удалить">${ic('trash')}</button></div>
+ <div class="plc"><button type="button" class="plk" data-a="cat" data-id="${esc(i.id)}">${i.auto===2?`<span class="ic q">${ic('dots')}</span><span>${L2('Выберите категорию','Виберіть категорію')}</span>`:`${icBox(c)}<span>${esc(i.cat)}</span>`}${ic('cr')}</button>${i.auto===2?'':`<button type="button" class="plok" data-a="ok" data-id="${esc(i.id)}" aria-label="Подтвердить">${ic('check')}</button>`}</div></li>`}).join('')}</ul>
+ ${ok>1?`<button type="button" class="btn wide" data-a="all">${ic('check')} ${L2('Подтвердить','Підтвердити')} ${ask?L2('угаданные','вгадані'):L2('все','всі')} (${ok})</button>`:''}`,{pays:1,click(a,b){const it=b.dataset.id&&S.items.find(i=>i.id===b.dataset.id);
+  if(a==='ok'&&it){payConfirm(it);save();vib(12);b.closest('.pli').classList.add('gone');setTimeout(openPays,260);payBadge()}
+  else if(a==='all'){L.filter(i=>i.auto===1).forEach(payConfirm);save();doneTick();vib([15,40,15]);payBadge();openPays();render()}
+  else if(a==='cat'&&it)catPick({book:'p',type:it.type,both:true,value:it.auto===2?'':it.cat,title:it.note,onPick:(n,t)=>{if(!n)return;it.cat=n;if(t)it.type=t;payConfirm(it);save();render();payBadge();openPays()}});
+  else if(a==='del'&&it){const k=S.items.indexOf(it);S.items.splice(k,1);enqueue('delete',it);save();render();payBadge();openPays();toast(L2('Оплата удалена','Оплату видалено'),()=>{S.items.splice(k,0,it);enqueue('upsert',it);save();render();payBadge()})}}})}
+
+// сумма из Apple Pay: «12,48 €», «€12.48», «1 234,56 ₴», «12.48 USD»
+function payAmt(s){s=String(s==null?'':s).replace(/\u00a0|\u202f/g,' ').trim();let cur=MAIN;
+ if(/€|eur/i.test(s))cur='EUR';else if(/₴|uah|грн/i.test(s))cur='UAH';else if(/\$|usd/i.test(s))cur='USD';else if(/zł|zl\b|pln/i.test(s))cur='PLN';
+ let n=s.replace(/[^\d.,-]/g,'');if(/,\d{1,2}$/.test(n))n=n.replace(/\./g,'').replace(',','.');else n=n.replace(/,/g,'');
+ const v=Math.abs(parseFloat(n));return{v:isNaN(v)?0:v,cur:CUR[cur]?cur:MAIN}}
+let inboxBusy=false;
+async function inboxPull(){if(!S.url||inboxBusy||!navigator.onLine)return;inboxBusy=true;
+ try{const j=await api({op:'inbox'});const L=(j&&j.pay)||[];if(!L.length)return;const ids=[];let added=0;
+  for(const o of L){ids.push(o.id);if(S.pay.seen.includes(o.id))continue;S.pay.seen.push(o.id);
+   const a=payAmt(o.amt);if(!(a.v>0)){logErr('Apple Pay: не поняла сумму «'+o.amt+'»');continue}
+   const t=o.t||Date.now(),date=iso(new Date(t));let amt=r2(a.v),orig=null;
+   if(a.cur!==MAIN){await fetchRates(date).catch(()=>{});const rt=rateOf(a.cur,date);if(rt){orig={amt:a.v,cur:a.cur,x:rt.x,approx:rt.approx};amt=r2(a.v/rt.x)}else{logErr('Apple Pay: нет курса для '+a.cur)}}
+   const dup=S.items.some(i=>i.type==='exp'&&Math.abs(i.amt-amt)<0.005&&i.date===date&&!i.auto&&Math.abs((i.ts||0)-t)<6*3600e3);if(dup)continue;
+   const sh=shopInfo(o.who||'Apple Pay'),mem=S.pay.map[sh.key];
+   const cat=mem&&mem.type==='exp'&&hasCat('exp',mem.cat)?mem.cat:catL('exp',sh.cat);
+   const rec={type:'exp',cat:cat||otherCat('exp'),pay:'Карта',date,note:sh.name,book:'p',amt,id:newId(),ts:t,auto:cat?1:2,src:'Apple Pay'};if(orig)rec.orig=orig;
+   if(S.trip&&S.trip.on)rec.trip=S.trip.id;S.items.push(rec);enqueue('upsert',rec);added++}
+  S.pay.seen=S.pay.seen.slice(-500);save();await api({op:'payack',ids}).catch(()=>{});
+  if(added){render();if(!$('#sheet').hidden&&SH&&SH.pays)openPays()}payBadge()}
+ catch(e){logErr('Входящие: '+(e.message||e))}finally{inboxBusy=false}}
+// пошаговое подключение своей Google Таблицы
+function openSheetSetup(){const st=(n,t,b)=>`<div class="stp"><span class="stn">${n}</span><div><p>${t}</p>${b||''}</div></div>`;
+ openSheet(`<div data-nt><h2>${L2('Своя Google Таблица','Своя Google Таблиця')}</h2><p class="sub" style="margin-top:-4px">${L2('Один раз, минут 3–5. Удобнее с компьютера, но можно и с iPhone в Safari.','Один раз, хвилин 3–5. Зручніше з комп\'ютера, але можна й з iPhone у Safari.')}</p>
+ ${st(1,L2('Создайте пустую Google Таблицу, например «Финансы».','Створіть порожню Google Таблицю, наприклад «Фінанси».'),`<a class="btn ghost" href="https://sheets.new" target="_blank" rel="noopener">${L2('Открыть Google Таблицы','Відкрити Google Таблиці')}</a>`)}
+ ${st(2,L2('В таблице: «Расширения → Apps Script». Удалите всё, что там написано, вставьте код скрипта и нажмите 💾 «Сохранить».','У таблиці: «Розширення → Apps Script». Видаліть усе, що там написано, вставте код скрипта й натисніть 💾 «Зберегти».'),`<button type="button" class="btn ghost" data-a="code">${ic('copy')} ${L2('Скопировать код скрипта','Скопіювати код скрипта')}</button>`)}
+ ${st(3,L2('«Начать развёртывание → Новое развёртывание», шестерёнка → «Веб-приложение». «Запуск от имени: Я», «У кого есть доступ: Все» → «Развернуть». Google попросит доступ: выберите свой аккаунт → «Дополнительно» → «Перейти к проекту» → «Разрешить».','«Почати розгортання → Нове розгортання», шестірня → «Вебзастосунок». «Виконувати від імені: Я», «Хто має доступ: Усі» → «Розгорнути». Google попросить доступ: виберіть свій акаунт → «Додатково» → «Перейти до проєкту» → «Дозволити».'))}
+ ${st(4,L2('Скопируйте адрес веб-приложения (заканчивается на /exec) и вставьте сюда:','Скопіюйте адресу вебзастосунку (закінчується на /exec) і вставте сюди:'),`<input class="fld" id="surl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.url||'')}"><button type="button" class="btn wide" data-a="chk" style="margin-top:8px">${L2('Проверить и подключить','Перевірити й підключити')}</button><p class="sub" id="schk"></p>`)}
+ <p class="sub">${L2('Таблица лежит на вашем Google Диске, доступ к ней есть только у вас. Приложение отправляет туда записи и забирает оплаты Apple Pay.','Таблиця лежить на вашому Google Диску, доступ до неї маєте лише ви. Застосунок надсилає туди записи й забирає оплати Apple Pay.')}</p></div>`,{async click(a){
+  if(a==='code'){try{const t=await (await fetch('apps-script/Code.gs',{cache:'no-cache'})).text();await navigator.clipboard.writeText(t);toast(L2('Код скопирован, вставьте его в Apps Script','Код скопійовано, вставте його в Apps Script'))}catch(e){toast(L2('Не получилось скопировать: ','Не вдалося скопіювати: ')+(e.message||e))}}
+  else if(a==='chk'){const u=$('#surl').value.trim(),out=$('#schk');if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec/.test(u)){out.textContent=L2('Нужен адрес, который заканчивается на /exec.','Потрібна адреса, що закінчується на /exec.');return}
+   out.textContent=L2('Проверяю…','Перевіряю…');const was=S.url;S.url=u;
+   try{const j=await api({op:'ping'});if(!j||!j.ok)throw new Error(j&&j.error||'нет ответа');S.store='sheet';
+    if(!was){S.items.forEach(i=>{if(!S.queue.some(q=>q.id===i.id))S.queue.push({op:'upsert',id:i.id})});S.queue.push({op:'cats'})}
+    save();out.textContent='';toast(L2('Таблица подключена: ','Таблицю підключено: ')+(j.name||''));flush();inboxPull();openApplePay(true)}
+   catch(e){S.url=was;save();out.textContent=L2('Не получилось: ','Не вдалося: ')+(e.message||e)+L2('. Проверьте, что в развёртывании выбран доступ «Все».','. Перевірте, що в розгортанні вибрано доступ «Усі».')}}}})}
+// инструкция для «Команд»
+function openApplePay(fresh){const st=(n,t,b)=>`<div class="stp"><span class="stn">${n}</span><div><p>${t}</p>${b||''}</div></div>`;
+ if(!S.url)return openSheetSetup();
+ openSheet(`<div data-nt><h2>💳 Apple Pay</h2><p class="sub" style="margin-top:-4px">${fresh?L2('Таблица подключена! Теперь можно настроить автоматическую запись оплат. ','Таблицю підключено! Тепер можна налаштувати автоматичний запис оплат. '):''}${L2('После оплаты Apple Pay сумма и магазин сами попадут в приложение, останется выбрать категорию. Настраивается один раз в приложении «Команды», около 2 минут.','Після оплати Apple Pay сума й магазин самі потраплять у застосунок, залишиться вибрати категорію. Налаштовується один раз у застосунку «Команди», близько 2 хвилин.')}</p>
+ ${st(1,L2('Скопируйте адрес вашей таблицы:','Скопіюйте адресу вашої таблиці:'),`<button type="button" class="btn ghost" data-a="url">${ic('copy')} ${L2('Скопировать адрес','Скопіювати адресу')}</button>`)}
+ ${st(2,L2('Откройте «Команды» → вкладка «Автоматизация» → «+» → «Транзакция». Отметьте свои карты, выберите «Запускать сразу» → «Далее» → «Новая пустая автоматизация».','Відкрийте «Команди» → вкладка «Автоматизація» → «+» → «Транзакція». Позначте свої картки, виберіть «Запускати одразу» → «Далі» → «Нова порожня автоматизація».'),`<a class="btn ghost" href="shortcuts://">${L2('Открыть «Команды»','Відкрити «Команди»')}</a>`)}
+ ${st(3,L2('«Добавить действие» → найдите «Получить содержимое URL». Нажмите «URL» и вставьте скопированный адрес.','«Додати дію» → знайдіть «Отримати вміст URL». Натисніть «URL» і вставте скопійовану адресу.'))}
+ ${st(4,L2('Нажмите стрелку ›: «Метод» → POST, «Текст запроса» → JSON. Добавьте 4 поля «Текст»:','Натисніть стрілку ›: «Метод» → POST, «Тіло запиту» → JSON. Додайте 4 поля «Текст»:'),`<div class="kv"><b>op</b><span>pay</span><b>amt</b><span>${L2('переменная «Ввод команды» → «Сумма»','змінна «Ввід команди» → «Сума»')}</span><b>who</b><span>${L2('«Ввод команды» → «Продавец»','«Ввід команди» → «Продавець»')}</span><b>card</b><span>${L2('«Ввод команды» → «Карта или пропуск»','«Ввід команди» → «Картка або перепустка»')}</span></div>`)}
+ ${st(5,L2('Нажмите «Готово». Сделайте небольшую оплату Apple Pay и откройте «Финансы»: вверху появится облачко «Новая оплата».','Натисніть «Готово». Зробіть невелику оплату Apple Pay і відкрийте «Фінанси»: угорі з\'явиться хмаринка «Нова оплата».'))}
+ <p class="sub">${L2('Названия пунктов могут чуть отличаться в разных версиях iOS. Если что-то не находится, напишите тому, кто дал вам приложение.','Назви пунктів можуть трохи відрізнятися в різних версіях iOS. Якщо щось не знаходиться, напишіть тому, хто дав вам застосунок.')}</p>
+ ${S.pay.link?`<a class="btn wide" href="${esc(S.pay.link)}">${L2('Установить готовую команду','Встановити готову команду')}</a>`:''}</div>`,{async click(a){
+  if(a==='url'){try{await navigator.clipboard.writeText(S.url);toast(L2('Адрес скопирован','Адресу скопійовано'))}catch(e){toast(S.url)}}}})}
+$('#v-list').addEventListener('click',e=>{if(e.target.closest('[data-pays]'))openPays()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)inboxPull()});
+setInterval(()=>{if(!document.hidden)inboxPull()},60000);
 $('#book').hidden=!S.ui.biz;applyUI();
 applyAnim();applyRecur();render();showLock();remind();
 if(!S.setup)openSetup();
+setTimeout(inboxPull,1500);
 if(navigator.onLine)setTimeout(()=>fetchRates(today()).catch(()=>{}),2500);
 S.mov=S.mov.filter(m=>!(m.kind==='sout'&&m.item&&S.items.some(i=>i.id===m.item)));
 if(S.url&&!S._movSync){S._movSync=1;S.mov.forEach(m=>S.queue.push({op:'mupsert',id:m.id}));save()}

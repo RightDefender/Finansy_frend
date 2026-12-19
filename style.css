@@ -517,3 +517,34 @@ html,body{max-width:100%}
 .currow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}.currow:empty{display:none}
 .curb{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:12px;background:rgb(255 255 255/.12);border:1px solid var(--edge);font-weight:700}.curb svg.i{width:14px;height:14px}
 .rtb{font-size:13px;color:var(--mut);text-align:start}.rtb u{color:var(--pos)}
+
+/* iPhone: окно по видимой части экрана, без двойного подъёма над клавиатурой */
+html.ios .ov{top:var(--vvt,0px);bottom:auto;height:var(--vvh,100%);padding-bottom:0}
+html.ios .ov .sh{max-height:calc(var(--vvh,100vh) - var(--st,0px) - 12px)}
+html.ios.kbo .nav{visibility:hidden}
+/* 1.1 оплаты Apple Pay */
+.payc{display:flex;justify-content:center;margin:0 0 10px}.payc:empty{display:none}
+.payb{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:22px;max-width:100%;animation:payin .5s cubic-bezier(.2,1.4,.4,1) both;box-shadow:0 6px 22px rgb(0 0 0/.25),0 0 0 1px rgb(255 255 255/.18) inset}
+.payb::before{content:"";position:absolute;left:50%;top:-6px;width:12px;height:12px;transform:translateX(-50%) rotate(45deg);background:inherit;border-left:1px solid var(--edge);border-top:1px solid var(--edge);border-radius:3px 0 0 0;opacity:.9}
+.payb .tx{display:flex;flex-direction:column;text-align:start;min-width:0}.payb .tx b{font-size:15px}.payb .tx small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+.payb>svg.i{width:18px;height:18px;opacity:.7;flex:none}
+.pbi{position:relative;width:38px;height:38px;border-radius:14px;background:var(--acc);color:var(--on);display:grid;place-items:center;flex:none;animation:paypulse 2.4s ease-in-out infinite}
+.pbi svg.i{width:20px;height:20px}.pbi i{position:absolute;top:-5px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#E26D7A;color:#fff;font-size:11.5px;font-weight:800;line-height:19px;font-style:normal;left:auto;bottom:auto;text-align:center;box-shadow:0 0 0 2px rgb(0 0 0/.25)}
+.payc.out .payb{animation:payout .3s ease both}
+@keyframes payin{from{opacity:0;transform:translateY(-14px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes payout{to{opacity:0;transform:translateY(-10px) scale(.9)}}
+@keyframes paypulse{0%,100%{box-shadow:0 0 0 0 rgb(80 184 146/.5)}50%{box-shadow:0 0 0 7px rgb(80 184 146/0)}}
+.pls{list-style:none;margin:6px 0 14px;padding:0;display:grid;gap:10px}
+.pli{border-radius:18px;padding:12px;background:rgb(255 255 255/.08);border:1px solid var(--edge);transition:transform .25s,opacity .25s}
+.pli.ask{border-color:rgb(217 180 60/.55)}.pli.gone{opacity:0;transform:translateX(40px) scale(.96)}
+.plh{display:flex;align-items:center;gap:10px}.plh>.am{font-size:18px;flex:none}.plh .tx{display:flex;flex-direction:column;min-width:0;flex:1}.plh .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plh .tx small{color:var(--mut);font-size:12.5px}
+.pld{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#E26D7A;flex:none}.pld svg.i{width:19px;height:19px}
+.plc{display:flex;gap:8px;margin-top:10px}
+.plk{flex:1;display:flex;align-items:center;gap:8px;min-height:46px;padding:5px 10px 5px 6px;border-radius:14px;background:rgb(255 255 255/.1);border:1px solid var(--edge);text-align:start;font-weight:700;min-width:0}
+.plk span:not(.ic){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plk>svg.i{width:16px;height:16px;opacity:.6;flex:none}.plk .ic{width:34px;height:34px;border-radius:11px}.plk .ic.q{background:rgb(217 180 60/.5)}
+.pli.ask .plk{color:#F2D27A}
+.plok{width:56px;min-height:46px;border-radius:14px;background:var(--acc);color:var(--on);display:grid;place-items:center;flex:none}.plok svg.i{width:24px;height:24px;stroke-width:3}
+.stp{display:flex;gap:12px;margin:14px 0}.stp>div{flex:1;min-width:0}.stp p{margin:2px 0 8px;line-height:1.4;font-size:14.5px}
+.stn{width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center;font-weight:800;flex:none}
+.stp .btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}.stp .btn svg.i{width:17px;height:17px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;padding:10px 12px;border-radius:14px;background:rgb(255 255 255/.08);border:1px solid var(--edge);font-size:14px}.kv b{font-family:ui-monospace,Menlo,monospace}

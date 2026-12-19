@@ -25,7 +25,7 @@ jobs:
         run: |
           npm i --no-save @fontsource-variable/nunito
           mkdir -p site
-          cp -r index.html app.js style.css i18n-uk.js manifest.webmanifest sw.js icon.png icon-512.png apple-touch-icon.png bg snd site/
+          cp -r index.html app.js style.css i18n-uk.js manifest.webmanifest sw.js icon.png icon-512.png apple-touch-icon.png bg snd apps-script site/
           mkdir -p site/fonts
           cp -r node_modules/@fontsource-variable/nunito/files site/fonts/
           cp node_modules/@fontsource-variable/nunito/index.css site/fonts/nunito.css
