@@ -5,7 +5,7 @@
  *    разрешите доступ к своему аккаунту.
  * 3. Скопируйте адрес веб-приложения (…/exec) в приложение «Финансы»: Настройки → Google Таблица.
  * Листы «Операции», «Категории» и «Входящие» (оплаты Apple Pay) скрипт создаёт сам.
- * Версия 1.2: общая таблица на 2–3 человек (колонка «Автор»). После замены кода:
+ * Версия 1.3: общая таблица на 2–3 человек (колонка «Автор»), письмо с итогами всем участникам. После замены кода:
  *    «Управление развёртываниями → ✏️ → Новая версия → Развернуть» (адрес не меняется).
  */
 const SHEET = 'Операции';
@@ -87,7 +87,17 @@ function handle_(sh, d) {
     if (d.on) ScriptApp.newTrigger('monthlyEmail').timeBased().onMonthDay(1).atHour(Number(d.hour) || 8).create();
     return {};
   }
-  if (d.op === 'mailtest') { monthlyEmail(); return {}; }
+  if (d.op === 'mailtest') { monthlyEmail(d.to); return {}; }
+  // общая таблица: письмо с итогами и другим участникам
+  if (d.op === 'mailto') {
+    const pr = PropertiesService.getScriptProperties(), m = JSON.parse(pr.getProperty('mailto') || '{}');
+    const key = String(d.name || d.email || '').trim();
+    if (d.on && /@/.test(String(d.email || ''))) m[key] = String(d.email).trim(); else delete m[key];
+    pr.setProperty('mailto', JSON.stringify(m));
+    if (d.on && !ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'monthlyEmail'))
+      ScriptApp.newTrigger('monthlyEmail').timeBased().onMonthDay(1).atHour(8).create();
+    return { list: Object.keys(m) };
+  }
   // резервные копии на Google Диске: последние 14
   if (d.op === 'backup') {
     const f = backupFolder_();
@@ -219,10 +229,17 @@ function out_(o) {
 }
 
 /** Письмо с итогами прошлого месяца. Запускается само 1-го числа (включается в приложении), или вручную кнопкой «Выполнить». */
-function monthlyEmail() {
+function monthlyEmail(onlyTo) {
   const html = buildReport_();
   if (!html) return;
-  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Финансы: итоги за ' + html.title, htmlBody: html.body });
+  let to = [];
+  if (typeof onlyTo === 'string' && /@/.test(onlyTo)) to = [onlyTo];
+  else {
+    to = [Session.getEffectiveUser().getEmail()];
+    const m = JSON.parse(PropertiesService.getScriptProperties().getProperty('mailto') || '{}');
+    Object.keys(m).forEach(k => { if (to.indexOf(m[k]) < 0) to.push(m[k]); });
+  }
+  to.forEach(addr => MailApp.sendEmail({ to: addr, subject: 'Финансы: итоги за ' + html.title, htmlBody: html.body }));
 }
 
 function buildReport_(nowArg) {

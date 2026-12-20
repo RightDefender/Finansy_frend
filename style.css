@@ -553,3 +553,14 @@ html.ios.kbo .nav{visibility:hidden}
 .whob button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
 .whos{margin:-2px 4px 10px;font-size:13px;color:var(--mut);text-align:center}.whos span{opacity:.7}
 #jcode{font-family:ui-monospace,Menlo,monospace;font-size:13px;resize:none}
+
+/* 1.3 аналитика */
+.mfb{display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--card);margin-top:4px}.mfb i{display:block;height:100%;background:#7A8BA8;animation:grow .8s cubic-bezier(.2,.8,.2,1)}.mfb em{display:block;height:100%;background:var(--amb)}
+.mfb.roi i,.mfb.ku i{background:var(--pos)}
+.pbars{display:flex;align-items:flex-end;gap:5px;height:130px;margin:8px 0 4px}.pb{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;min-width:0}
+.pbc{flex:1;width:100%;display:flex;align-items:flex-end}.pbc i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:var(--pos);min-height:2px;animation:pbup .7s cubic-bezier(.2,.8,.2,1) both}.pbc i.neg{background:#E26D7A}.pbc i.fu{background:#4FA3D9}.pbc i.fu.neg{background:#E5B53A}
+.pb small{font-size:10.5px;color:var(--mut);white-space:nowrap}
+@keyframes pbup{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
+.fuel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yrl p{margin:10px 0;line-height:1.45}.kpis small.tup,.kpis small.tdn{display:block;font-size:11.5px}
+.warnc{border-color:rgb(229 181 58/.6)!important}
