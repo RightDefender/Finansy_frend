@@ -5,6 +5,7 @@
  *    разрешите доступ к своему аккаунту.
  * 3. Скопируйте адрес веб-приложения (…/exec) в приложение «Финансы»: Настройки → Google Таблица.
  * Листы «Операции», «Категории» и «Входящие» (оплаты Apple Pay) скрипт создаёт сам.
+ * Версия 1.4: покупка из копилки — отдельный тип «Из копилки», второй раз в расход не входит. Обновлять не обязательно.
  * Версия 1.3: общая таблица на 2–3 человек (колонка «Автор»), письмо с итогами всем участникам. После замены кода:
  *    «Управление развёртываниями → ✏️ → Новая версия → Развернуть» (адрес не меняется).
  */
@@ -28,7 +29,7 @@ function doGet(e) {
   ]);
   const cs = SpreadsheetApp.getActive().getSheetByName(CATS);
   const cats = cs && cs.getLastRow() > 1 ? cs.getRange(2, 1, cs.getLastRow() - 1, 3).getValues().filter(r => r[2] !== '') : [];
-  return out_({ ok: true, ver: 2, rows: rows, cats: cats });
+  return out_({ ok: true, ver: 3, rows: rows, cats: cats });
 }
 
 function doPost(e) {
@@ -135,7 +136,7 @@ function handle_(sh, d) {
     link = file.getUrl();
   }
   const p = r.date.split('-').map(Number);
-  const values = [id, new Date(p[0], p[1] - 1, p[2]), r.book === 'b' ? 'Фирма' : 'Личное', r.type === 'inc' ? 'Доход' : 'Расход',
+  const values = [id, new Date(p[0], p[1] - 1, p[2]), r.book === 'b' ? 'Фирма' : 'Личное', r.type === 'inc' ? 'Доход' : r.type === 'pot' ? 'Из копилки' : 'Расход',
     r.cat, r.note || '', r.amt, "'" + r.date.slice(0, 7), r.pay || '', link,
     r.book === 'b' && r.type === 'exp' ? (r.rcpt ? 'да' : 'нет') : '', r.inv || '',
     r.book === 'b' && r.type === 'inc' ? (r.paid === false ? 'нет' : 'да') : '', r.tripName || '', r.by || ''];
@@ -327,7 +328,7 @@ function buildReport_(nowArg) {
     const cash = sum(exp.filter(r => r.pay === 'Наличные')), card = sum(exp.filter(r => r.pay === 'Карта')), none = E - cash - card;
     if (cash || card) body += h3('Как платили') + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px"><tr><td>💶 Наличные</td><td style="text-align:right"><b>' + f(cash) + '</b> <span style="color:' + C.mut + '">' + Math.round(cash / E * 100) + '%</span></td></tr><tr><td>💳 Карта</td><td style="text-align:right"><b>' + f(card) + '</b> <span style="color:' + C.mut + '">' + Math.round(card / E * 100) + '%</span></td></tr>' + (none > 0.5 ? '<tr><td style="color:' + C.mut + '">не указано</td><td style="text-align:right;color:' + C.mut + '">' + f(none) + '</td></tr>' : '') + '</table>';
     // крупнейшие траты и самый дорогой день
-    const big = exp.slice().sort((x, y) => y.a - x.a).slice(0, 5);
+    const big = exp.filter(r => r.a > 0 && r.c !== 'Накопления').sort((x, y) => y.a - x.a).slice(0, 5);
     if (big.length) body += h3('Самые крупные траты') + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">' + big.map(r => '<tr><td style="padding:5px 0;color:' + C.mut + ';white-space:nowrap;width:52px">' + Utilities.formatDate(r.d, tz, 'dd.MM') + '</td><td style="padding:5px 6px">' + esc(r.c) + (r.note ? '<br><span style="color:' + C.mut + ';font-size:12px">' + esc(r.note) + '</span>' : '') + '</td><td style="text-align:right;white-space:nowrap"><b>' + f(r.a) + '</b></td></tr>').join('') + '</table>';
     const byDay = {}; exp.forEach(r => { const d = Utilities.formatDate(r.d, tz, 'dd.MM'); byDay[d] = (byDay[d] || 0) + r.a; });
     const topDay = Object.keys(byDay).sort((x, y) => byDay[y] - byDay[x])[0];
