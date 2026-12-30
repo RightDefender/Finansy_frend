@@ -478,7 +478,7 @@ function entryClick(a,b){
   if($('#finv'))rec.inv=$('#finv').value.trim();
   if($('#flit')){const L=numIn($('#flit').value),O=numIn($('#fodo').value);if(L>0)rec.lit=r2(L);else delete rec.lit;if(O>0)rec.odo=Math.round(O);else delete rec.odo;if(L>0||O>0)rec.full=F.full!==false;else delete rec.full}else{delete rec.lit;delete rec.odo;delete rec.full}
   if(rec.book==='b'&&rec.type==='inc'&&rec.paid===undefined)rec.paid=true;
-  if(F.id){S.items[S.items.findIndex(i=>i.id===F.id)]=rec}else{rec.id=newId();rec.ts=Date.now();if(S.trip&&S.trip.on&&F.inTrip!==false&&rec.book==='p')rec.trip=S.trip.id;S.items.push(rec)}flashId=rec.id;setTimeout(()=>{flashId=''},2500);
+  if(F.id){S.items[S.items.findIndex(i=>i.id===F.id)]=rec}else{rec.id=newId();rec.ts=Date.now();if(rec._w){S.pay.wait=S.pay.wait.filter(w=>w.id!==rec._w);setTimeout(payBadge,50)}delete rec._w;if(S.trip&&S.trip.on&&F.inTrip!==false&&rec.book==='p')rec.trip=S.trip.id;S.items.push(rec)}flashId=rec.id;setTimeout(()=>{flashId=''},2500);
   delete rec.sample;if(S.shared&&!rec.by)rec.by=S.me||'';if(S.shared)rec.shared=1;if(rec.auto){delete rec.auto;if(typeof payRemember==='function')payRemember(rec);setTimeout(()=>typeof payBadge==='function'&&payBadge(),50)}
   if(!NATIVE&&rec.photo){const ph=rec.photo,id=rec.id;idb('put',id,ph).then(()=>{const it=S.items.find(i=>i.id===id);if(it&&it.photo){it.pfile='idb:'+id;delete it.photo;save()}})}
   if(NATIVE&&FS&&rec.photo){const ph=rec.photo,id=rec.id;FS.writeFile({path:'photos/'+id+'.jpg',directory:DIR,data:ph.split(',')[1],recursive:true}).then(()=>{const it=S.items.find(i=>i.id===id);if(it&&it.photo){it.pfile='photos/'+id+'.jpg';delete it.photo;save()}}).catch(e=>logErr('Фото: '+e.message))}
@@ -1222,7 +1222,7 @@ function openAbout(){const ab=(t,ru,uk)=>`<div class="ab"><b>${t}</b><p>${L2(ru,
  ${ab('💳 Apple Pay','Оплаты Apple Pay записываются сами через приложение «Команды», но только если подключена своя Google Таблица: Настройки → Google Таблица, потом Настройки → Apple Pay.','Оплати Apple Pay записуються самі через застосунок «Команди», але лише якщо підключено свою Google Таблицю: Налаштування → Google Таблиця, потім Налаштування → Apple Pay.')}
  ${ab('💾 '+L2('Где хранятся данные','Де зберігаються дані'),'В режиме «Только на телефоне» всё хранится в памяти приложения. Иногда сохраняйте копию файлом: Настройки → Данные и копии → Отправить копию. Не удаляйте иконку с экрана «Домой»: вместе с ней iPhone удаляет и данные.','У режимі «Лише на телефоні» все зберігається в пам\'яті застосунку. Іноді зберігайте копію файлом: Налаштування → Дані й копії → Надіслати копію. Не видаляйте іконку з екрана «Додому»: разом із нею iPhone видаляє й дані.')}</div>`)}
 /* ---------- 1.1: Google Таблица и Apple Pay ---------- */
-S.pay=S.pay||{map:{},seen:[]};S.pay.map=S.pay.map||{};S.pay.seen=S.pay.seen||[];
+S.pay=S.pay||{map:{},seen:[]};S.pay.map=S.pay.map||{};S.pay.seen=S.pay.seen||[];S.pay.wait=S.pay.wait||[];
 const SHOPS=[
  [/(rimi|maxima|\btop!|\belvi\b|\bmego\b|\baibe\b|carrefour|leclerc|intermarch|monoprix|franprix|super ?u\b|hyper ?u\b|picard|biocoop|casino|biedronka|żabka|zabka|\bdino\b|stokrotka|lewiatan|polomarket|frisco)/i,'Продукты и супермаркеты'],
  [/(circle ?k|neste|virši|virsi|viada|moya|esso|\bbp\b|totalenergies)/i,'Авто: топливо'],
@@ -1257,20 +1257,30 @@ const pendingPays=()=>S.items.filter(i=>i.auto);
 const hasCat=(t,n)=>n&&cats('p',t).some(c=>c.n===n&&!c.h);
 const catL=(t,n)=>!n?null:hasCat(t,n)?n:(window.UK&&UK[n]&&hasCat(t,UK[n])?UK[n]:null);
 const otherCat=t=>{const l=cats('p',t).filter(c=>!c.h);return(t==='exp'?l.find(c=>/^(прочие расходы|інші витрати)$/i.test(c.n)||c.n===(window.UK&&UK['Прочие расходы'])):l.find(c=>/прочие поступл/i.test(c.n)))?.n||l[l.length-1]?.n||'Прочие расходы'};
+// оплаты, у которых iPhone не передал сумму (слабая связь): ждут, пока её впишут
+const PAYGAP=120000;
+const isCardName=w=>/master\s?card|\bvisa\b|maestro|american express|\bamex\b|girocard|\bv\s?pay\b|carte bancaire/i.test(w||'');
+const waitPays=()=>(S.pay.wait||[]).filter(w=>Date.now()-w.t>PAYGAP);
+const waitT=w=>new Date(w.t).toLocaleString(LOC,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
 function payBadge(){drawPayC()}
-function drawPayC(){const el=$('#payc');if(!el)return;const L=pendingPays();const n=L.length;
- if(!n){if(el.innerHTML){el.classList.add('out');setTimeout(()=>{if(!pendingPays().length){el.innerHTML='';el.classList.remove('out')}},300)}return}
+function drawPayC(){const el=$('#payc');if(!el)return;const L=pendingPays(),W=waitPays();const n=L.length;
+ if(!n&&W.length){const m=W.length,w=W.slice().sort((a,b)=>b.t-a.t)[0];el.classList.remove('out');el.innerHTML=`<button type="button" class="payb gl" data-pays="1"><span class="pbi">${ic('card')}<i>${m}</i></span><span class="tx"><b>${m>1?m+' ':''}${m===1?L2('Оплата без суммы','Оплата без суми'):UKR?plur(m,'оплата','оплати','оплат')+' без суми':plur(m,'оплата','оплаты','оплат')+' без суммы'}</b><small>${esc(waitT(w))} · ${L2('впишите сумму','впишіть суму')}</small></span>${ic('cr')}</button>`;return}
+ if(!n){if(el.innerHTML){el.classList.add('out');setTimeout(()=>{if(!pendingPays().length&&!waitPays().length){el.innerHTML='';el.classList.remove('out')}},300)}return}
  const last=L.slice().sort((a,b)=>b.ts-a.ts)[0];
- el.classList.remove('out');el.innerHTML=`<button type="button" class="payb gl" data-pays="1"><span class="pbi">${ic('card')}<i>${n}</i></span><span class="tx"><b>${n} ${UKR?plur(n,'нова оплата','нові оплати','нових оплат'):plur(n,'новая оплата','новые оплаты','новых оплат')}</b><small>${esc(fmt(last.amt))} · ${esc(last.note)}${n>1?L2(' и ещё ',' і ще ')+(n-1):''}</small></span>${ic('cr')}</button>`}
+ el.classList.remove('out');el.innerHTML=`<button type="button" class="payb gl" data-pays="1"><span class="pbi">${ic('card')}<i>${n}</i></span><span class="tx"><b>${n} ${UKR?plur(n,'нова оплата','нові оплати','нових оплат'):plur(n,'новая оплата','новые оплаты','новых оплат')}</b><small>${esc(fmt(last.amt))} · ${esc(last.note)}${n+W.length>1?L2(' и ещё ',' і ще ')+(n+W.length-1):''}</small></span>${ic('cr')}</button>`}
 function payRemember(i){const k=payKey(i.note.replace(/ \(PayPal\)$/,''));if(k)S.pay.map[k]={cat:i.cat,type:i.type}}
 function payConfirm(i){if(!i)return;delete i.auto;payRemember(i);enqueue('upsert',i)}
-function openPays(){const L=pendingPays().sort((a,b)=>b.ts-a.ts);if(!L.length){closeSheet();render();payBadge();return}
+function openPays(){const L=pendingPays().sort((a,b)=>b.ts-a.ts),W=waitPays().sort((a,b)=>b.t-a.t);if(!L.length&&!W.length){closeSheet();render();payBadge();return}
  const ask=L.filter(i=>i.auto===2).length,ok=L.length-ask;
  const tm=i=>new Date(i.ts).toLocaleString(LOC,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
- openSheet(`<h2>${L2('Новые оплаты','Нові оплати')}</h2><p class="sub" style="margin-top:-4px">${L2('Уже учтены в итогах. Если категория угадана, нажмите ✓. Нажмите на категорию, чтобы выбрать другую: магазин запомнится.','Вже враховані в підсумках. Якщо категорію вгадано, натисніть ✓. Натисніть на категорію, щоб вибрати іншу: магазин запам\'ятається.')}</p>
+ openSheet(`<h2>${L2('Новые оплаты','Нові оплати')}</h2>${W.length?`<p class="sub" style="margin-top:-4px">${L2('Сумма не пришла, скорее всего из-за слабой связи. Посмотрите её в банке и впишите. Если оплата не прошла, удалите.','Сума не прийшла, найімовірніше через слабкий зв\'язок. Подивіться її в банку й впишіть. Якщо оплата не пройшла, видаліть.')}</p>
+ <ul class="pls">${W.map(w=>`<li class="pli ask"><div class="plh"><b class="am">?</b><span class="tx"><b>${w.who?esc(w.who):L2('Оплата без суммы','Оплата без суми')}</b><small>${esc(waitT(w))} · Apple Pay</small></span><button type="button" class="pld" data-a="wdel" data-id="${esc(w.id)}" aria-label="Удалить">${ic('trash')}</button></div>
+ <div class="plc"><button type="button" class="plk" data-a="wadd" data-id="${esc(w.id)}"><span class="ic q">${ic('edit')}</span><span>${L2('Вписать сумму','Вписати суму')}</span>${ic('cr')}</button></div></li>`).join('')}</ul>`:''}${!L.length?'':`<p class="sub"${W.length?'':' style="margin-top:-4px"'}>${L2('Уже учтены в итогах. Если категория угадана, нажмите ✓. Нажмите на категорию, чтобы выбрать другую: магазин запомнится.','Вже враховані в підсумках. Якщо категорію вгадано, натисніть ✓. Натисніть на категорію, щоб вибрати іншу: магазин запам\'ятається.')}</p>`}
  <ul class="pls">${L.map(i=>{const c=catObj('p',i.type,i.cat);return`<li class="pli${i.auto===2?' ask':''}"><div class="plh"><b class="am ${i.type}">${i.type==='inc'?'+':'−'}${fmt(i.amt)}</b><span class="tx"><b>${esc(i.note)}</b><small>${esc(tm(i))} · ${esc(i.src||'')}</small></span><button type="button" class="pld" data-a="del" data-id="${esc(i.id)}" aria-label="Удалить">${ic('trash')}</button></div>
  <div class="plc"><button type="button" class="plk" data-a="cat" data-id="${esc(i.id)}">${i.auto===2?`<span class="ic q">${ic('dots')}</span><span>${L2('Выберите категорию','Виберіть категорію')}</span>`:`${icBox(c)}<span>${esc(i.cat)}</span>`}${ic('cr')}</button>${i.auto===2?'':`<button type="button" class="plok" data-a="ok" data-id="${esc(i.id)}" aria-label="Подтвердить">${ic('check')}</button>`}</div></li>`}).join('')}</ul>
  ${ok>1?`<button type="button" class="btn wide" data-a="all">${ic('check')} ${L2('Подтвердить','Підтвердити')} ${ask?L2('угаданные','вгадані'):L2('все','всі')} (${ok})</button>`:''}`,{pays:1,click(a,b){const it=b.dataset.id&&S.items.find(i=>i.id===b.dataset.id);
+  if(a==='wdel'){const w=S.pay.wait.find(x=>x.id===b.dataset.id);S.pay.wait=S.pay.wait.filter(x=>x!==w);save();payBadge();openPays();toast(L2('Удалено','Видалено'),()=>{S.pay.wait.push(w);save();payBadge()});return}
+  if(a==='wadd'){const w=S.pay.wait.find(x=>x.id===b.dataset.id);if(!w)return;const sh=w.who?shopInfo(w.who):null,m=sh&&S.pay.map[sh.key];closeSheet();setTimeout(()=>openEntry(null,{type:'exp',cat:m&&m.type==='exp'&&hasCat('exp',m.cat)?m.cat:(sh&&catL('exp',sh.cat))||'',pay:'Карта',date:iso(new Date(w.t)),note:sh?sh.name:'',book:'p',_np:true,_w:w.id}),350);return}
   if(a==='ok'&&it){payConfirm(it);save();vib(12);b.closest('.pli').classList.add('gone');setTimeout(openPays,260);payBadge()}
   else if(a==='all'){L.filter(i=>i.auto===1).forEach(payConfirm);save();doneTick();vib([15,40,15]);payBadge();openPays();render()}
   else if(a==='cat'&&it)catPick({book:'p',type:it.type,both:true,value:it.auto===2?'':it.cat,title:it.note,onPick:(n,t)=>{if(!n)return;it.cat=n;if(t)it.type=t;payConfirm(it);save();render();payBadge();openPays()}});
@@ -1285,8 +1295,13 @@ let inboxBusy=false;
 async function inboxPull(){if(!S.url||inboxBusy||!navigator.onLine)return;inboxBusy=true;
  try{const j=await api({op:'inbox'});const L=(j&&j.pay)||[];if(!L.length)return;const ids=[];let added=0;
   for(const o of L){if(S.shared&&o.by&&o.by!==S.me)continue;ids.push(o.id);if(S.pay.seen.includes(o.id))continue;S.pay.seen.push(o.id);
-   const a=payAmt(o.amt);if(!(a.v>0)){logErr('Apple Pay: не поняла сумму «'+o.amt+'»');continue}
-   const t=o.t||Date.now(),date=iso(new Date(t));let amt=r2(a.v),orig=null;
+   const a=payAmt(o.amt),t=o.t||Date.now();
+   if(!(a.v>0)){const bare=x=>!String(x||'').trim();if(bare(o.amt)&&bare(o.who)&&bare(o.card))continue; // команду запустили вручную
+    if(!bare(o.amt))logErr('Apple Pay: не поняла сумму «'+o.amt+'»');
+    const near=S.items.some(i=>i.src==='Apple Pay'&&Math.abs((i.ts||0)-t)<=PAYGAP)||L.some(x=>x!==o&&payAmt(x.amt).v>0&&(!S.shared||!x.by||x.by===S.me)&&Math.abs((x.t||0)-t)<=PAYGAP);
+    if(!near)S.pay.wait.push({id:o.id,t,who:isCardName(o.who)||bare(o.who)||o.who===o.card?'':String(o.who).trim()});continue}
+   S.pay.wait=S.pay.wait.filter(w=>Math.abs(w.t-t)>PAYGAP);
+   const date=iso(new Date(t));let amt=r2(a.v),orig=null;
    if(a.cur!==MAIN){await fetchRates(date).catch(()=>{});const rt=rateOf(a.cur,date);if(rt){orig={amt:a.v,cur:a.cur,x:rt.x,approx:rt.approx};amt=r2(a.v/rt.x)}else{logErr('Apple Pay: нет курса для '+a.cur)}}
    const dup=S.items.some(i=>i.type==='exp'&&Math.abs(i.amt-amt)<0.005&&i.date===date&&!i.auto&&Math.abs((i.ts||0)-t)<6*3600e3);if(dup)continue;
    const sh=shopInfo(o.who||'Apple Pay'),mem=S.pay.map[sh.key];
@@ -1329,7 +1344,7 @@ function openApplePay(fresh){const st=(n,t,b)=>`<div class="stp"><span class="st
   if(a==='url'){try{await navigator.clipboard.writeText(S.url);toast(L2('Адрес скопирован','Адресу скопійовано'))}catch(e){toast(S.url)}}}})}
 $('#v-list').addEventListener('click',e=>{if(e.target.closest('[data-pays]'))openPays()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)inboxPull()});
-setInterval(()=>{if(!document.hidden)inboxPull()},60000);
+setInterval(()=>{if(!document.hidden){inboxPull();payBadge()}},60000);
 /* ---------- 1.2: общая таблица на 2–3 человек ---------- */
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const ub64=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
